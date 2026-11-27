@@ -31,10 +31,10 @@ PWA instalable, responsive, con modo claro/oscuro, notificaciones Web Push nativ
 - Regla de finalización compartida.
 - WebSockets para reflejar cambios al instante.
 - Push nativo con claves VAPID propias.
-- Aviso push al otro miembro cuando uno crea un evento, con título y fecha.
+- Aviso push al otro miembro cuando uno crea un evento, lo completa o lo pospone, con título y fecha.
 - Calendario mes/semana/día y agenda con filtros.
 - Avatar propio con recorte cuadrado y fallback a iniciales.
-- Modo sin conexión: caché de la última agenda, cola de cambios y sincronización automática al volver la red, con clave de idempotencia para no duplicar eventos al reintentar.
+- Modo sin conexión: caché de la última agenda, cola de cambios y sincronización automática al volver la red, con claves de idempotencia para no duplicar eventos, completados ni posposiciones al reintentar.
 - Instalación como PWA en iOS/Android/escritorio.
 
 ## Arquitectura
@@ -159,11 +159,28 @@ curl -fsS http://127.0.0.1:8088/api/health/
 curl -fsS https://raspberrypi.tailXXXX.ts.net:8444/api/health/
 ```
 
+### 6. Arranque automático tras un reinicio
+
+Los servicios usan `restart: unless-stopped`, así que Docker los levanta al arrancar. Para asegurar que `/mnt/data` esté montado antes y que el proyecto se reconcilie aunque los contenedores se hayan parado:
+
+```bash
+sudo cp deploy/systemd/tandem.service /etc/systemd/system/tandem.service
+sudo mkdir -p /etc/systemd/system/docker.service.d
+sudo cp deploy/systemd/docker.service.d/10-wait-mnt-data.conf \
+  /etc/systemd/system/docker.service.d/10-wait-mnt-data.conf
+sudo systemctl daemon-reload
+sudo systemctl enable --now tandem.service
+systemctl is-enabled docker tailscaled tandem.service
+```
+
+`tandem.service` espera a `mnt-data.mount`, comprueba que el disco está montado y ejecuta `docker compose up -d`. Si el disco externo no está disponible, no arranca Tandem en lugar de crear volúmenes vacíos. Tailscale conserva la configuración de `tailscale serve` entre reinicios.
+
 ## Notificaciones push
 
 - Las claves VAPID se generan con `scripts/bootstrap_env.py` o `scripts/generate_vapid.py`.
 - La app pide permiso desde **Ajustes → Notificaciones**.
 - Al crear un evento, el otro miembro recibe un push inmediato con el título y la fecha. Se envía en segundo plano para no retrasar el guardado y respeta `push_enabled`.
+- Cuando alguien completa o pospone una tarea compartida, el resto de participantes recibe también un push con la acción y la nueva hora. No se avisa a quien ya la tenía completada ni a uno mismo.
 - En iPhone hay que instalar primero la PWA en la pantalla de inicio y abrirla desde ahí (iOS 16.4+). Safari no permite push en una pestaña normal.
 - El scheduler revisa avisos cada 30 segundos y envía los que correspondan.
 - Posponer crea un aviso nuevo sin modificar la hora original del evento.

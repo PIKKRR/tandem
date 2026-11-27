@@ -177,9 +177,13 @@ export class EventService {
     if (id < 0) {
       throw new Error('Este evento se sincronizará cuando vuelva la conexión.');
     }
+    const clientMutationId = this.newMutationId();
     try {
       const result = await firstValueFrom(
-        this.http.post<Occurrence>(`${API}/occurrences/${id}/complete/`, { completed }),
+        this.http.post<Occurrence>(`${API}/occurrences/${id}/complete/`, {
+          completed,
+          client_mutation_id: clientMutationId,
+        }),
       );
       this.offline.markOnline();
       this.offline.cacheOccurrence(result);
@@ -190,7 +194,7 @@ export class EventService {
       this.offline.markOffline();
       const cached = this.offline.getCachedOccurrence(id);
       if (!cached) throw error;
-      this.offline.queueComplete(id, completed);
+      this.offline.queueComplete(id, completed, clientMutationId);
       const updated = this.offline.applyOneOccurrence(cached);
       this.refreshService.bump();
       return updated;
@@ -201,9 +205,13 @@ export class EventService {
     if (id < 0) {
       throw new Error('Este evento se sincronizará cuando vuelva la conexión.');
     }
+    const clientMutationId = this.newMutationId();
     try {
       const result = await firstValueFrom(
-        this.http.post<Occurrence>(`${API}/occurrences/${id}/snooze/`, body),
+        this.http.post<Occurrence>(`${API}/occurrences/${id}/snooze/`, {
+          ...body,
+          client_mutation_id: clientMutationId,
+        }),
       );
       this.offline.markOnline();
       this.offline.cacheOccurrence(result);
@@ -214,7 +222,7 @@ export class EventService {
       this.offline.markOffline();
       const cached = this.offline.getCachedOccurrence(id);
       if (!cached) throw error;
-      this.offline.queueSnooze(id, body);
+      this.offline.queueSnooze(id, body, clientMutationId);
       const updated = this.offline.applyOneOccurrence(cached);
       this.refreshService.bump();
       return updated;

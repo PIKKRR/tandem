@@ -290,6 +290,13 @@ class SnoozeLog(models.Model):
     occurrence = models.ForeignKey(
         EventOccurrence, on_delete=models.CASCADE, related_name="snoozes"
     )
+    client_mutation_id = models.UUIDField(
+        null=True,
+        blank=True,
+        unique=True,
+        editable=False,
+        help_text="Clave de idempotencia enviada por el cliente al posponer.",
+    )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="snoozes"
     )

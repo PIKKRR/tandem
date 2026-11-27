@@ -1,6 +1,7 @@
 import logging
 import threading
 from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 from django.conf import settings
 from django.db import close_old_connections, transaction
@@ -232,6 +233,109 @@ def schedule_event_created_notification(event_id: int, actor_id: int | None) -> 
     ).start()
 
 
+def occurrence_status_payload(
+    occurrence: EventOccurrence, actor, kind: str, until: datetime | None = None
+) -> dict:
+    from accounts.push import notification_payload
+
+    event = occurrence.event
+    tz = event_timezone(event)
+    local = occurrence.starts_at.astimezone(tz)
+    when = "todo el día" if event.all_day else f"{local:%d/%m} a las {local:%H:%M}"
+    who = getattr(actor, "name", None) or getattr(actor, "username", "Alguien")
+    if kind == "completed":
+        body = f"{who} la ha completado · {when}"
+        action = "complete"
+    else:
+        until_local = until.astimezone(tz) if until else None
+        body = (
+            f"{who} la ha pospuesto hasta el {until_local:%d/%m a las %H:%M}"
+            if until_local
+            else f"{who} la ha pospuesto"
+        )
+        action = "snooze"
+    return notification_payload(
+        title=event.title,
+        body=body,
+        url=f"/agenda?occurrence={occurrence.id}&action={action}",
+        occurrence_id=occurrence.id,
+        event_id=event.id,
+        tag=f"occ-{occurrence.id}-status",
+    )
+
+
+def notify_occurrence_status(
+    occurrence_id: int,
+    actor_id: int | None,
+    kind: str,
+    until: datetime | None = None,
+) -> int:
+    """Avisa al resto de participantes de un cambio de estado."""
+
+    from accounts.push import send_to_user
+
+    try:
+        occurrence = (
+            EventOccurrence.objects.select_related("event", "event__couple")
+            .prefetch_related("participant_states__user")
+            .get(pk=occurrence_id)
+        )
+    except EventOccurrence.DoesNotExist:
+        return 0
+
+    actor = None
+    if actor_id is not None:
+        actor = occurrence.event.couple.members.filter(pk=actor_id).first()
+
+    recipients = [
+        state.user
+        for state in occurrence.participant_states.all()
+        if state.user_id != actor_id
+        and state.status != STATUS_COMPLETED
+        and state.user.is_active
+        and state.user.push_enabled
+    ]
+    if not recipients:
+        return 0
+
+    payload = occurrence_status_payload(occurrence, actor, kind, until)
+    sent = 0
+    for recipient in recipients:
+        sent += send_to_user(recipient, payload)
+    return sent
+
+
+def _notify_occurrence_status_worker(
+    occurrence_id: int,
+    actor_id: int | None,
+    kind: str,
+    until: datetime | None,
+) -> None:
+    close_old_connections()
+    try:
+        notify_occurrence_status(occurrence_id, actor_id, kind, until)
+    except Exception:  # noqa: BLE001 - un push nunca debe romper el cambio de estado
+        logger.exception(
+            "No se pudo notificar el estado de la ocurrencia %s", occurrence_id
+        )
+    finally:
+        close_old_connections()
+
+
+def schedule_occurrence_status_notification(
+    occurrence_id: int,
+    actor_id: int | None,
+    kind: str,
+    until: datetime | None = None,
+) -> None:
+    threading.Thread(
+        target=_notify_occurrence_status_worker,
+        args=(occurrence_id, actor_id, kind, until),
+        name=f"tandem-push-occurrence-{occurrence_id}-{kind}",
+        daemon=True,
+    ).start()
+
+
 def global_status(occurrence: EventOccurrence, now: datetime | None = None) -> str:
     now = now or timezone.now()
     states = list(occurrence.participant_states.all())
@@ -280,6 +384,9 @@ def complete_occurrence(
     with transaction.atomic():
         state = _state_for(occurrence, user)
         if completed:
+            if state.status == STATUS_COMPLETED:
+                # Reintento de una acción ya aplicada: no se repite el aviso.
+                return occurrence
             state.status = STATUS_COMPLETED
             state.completed_at = timezone.now()
             state.snoozed_until = None
@@ -292,7 +399,14 @@ def complete_occurrence(
             )
             if all(item.status == STATUS_COMPLETED for item in states):
                 cancel_pending_deliveries(occurrence)
+            transaction.on_commit(
+                lambda oid=occurrence.id, uid=user.id: schedule_occurrence_status_notification(
+                    oid, uid, "completed"
+                )
+            )
         else:
+            if state.status == STATUS_PENDING:
+                return occurrence
             state.status = STATUS_PENDING
             state.completed_at = None
             state.save(update_fields=["status", "completed_at", "updated_at"])
@@ -306,11 +420,24 @@ def snooze_occurrence(
     user,
     until: datetime,
     minutes: int = 0,
+    client_mutation_id: UUID | None = None,
 ) -> EventOccurrence:
-    if until <= timezone.now():
-        raise ValueError("La nueva hora debe estar en el futuro.")
     with transaction.atomic():
+        if client_mutation_id and SnoozeLog.objects.filter(
+            occurrence=occurrence,
+            user=user,
+            client_mutation_id=client_mutation_id,
+        ).exists():
+            # La cola offline ha reenviado una posposición ya aplicada.
+            return occurrence
+
+        if until <= timezone.now():
+            raise ValueError("La nueva hora debe estar en el futuro.")
+
         state = _state_for(occurrence, user)
+        if state.status == STATUS_SNOOZED and state.snoozed_until == until:
+            return occurrence
+
         state.status = STATUS_SNOOZED
         state.snoozed_until = until
         state.completed_at = None
@@ -322,6 +449,7 @@ def snooze_occurrence(
             user=user,
             until=until,
             minutes=minutes,
+            client_mutation_id=client_mutation_id,
         )
         cancel_pending_deliveries(occurrence, user=user, only_snooze=True)
         ReminderDelivery.objects.create(
@@ -333,6 +461,11 @@ def snooze_occurrence(
             status=DeliveryStatus.PENDING,
         )
         transaction.on_commit(lambda: emit_occurrence_changed(occurrence, user))
+        transaction.on_commit(
+            lambda oid=occurrence.id, uid=user.id, u=until: schedule_occurrence_status_notification(
+                oid, uid, "snoozed", u
+            )
+        )
     return occurrence
 
 

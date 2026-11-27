@@ -1,4 +1,5 @@
 from datetime import datetime, time, timedelta
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
@@ -264,12 +265,22 @@ class OccurrenceViewSet(viewsets.ReadOnlyModelViewSet):
             raise ValidationError(
                 {"detail": "Indica los minutos o la nueva hora del aviso."}
             )
+        client_mutation_id = None
+        raw_key = request.data.get("client_mutation_id")
+        if raw_key:
+            try:
+                client_mutation_id = UUID(str(raw_key))
+            except (TypeError, ValueError, AttributeError) as exc:
+                raise ValidationError(
+                    {"client_mutation_id": "Clave de idempotencia no válida."}
+                ) from exc
         try:
             snooze_occurrence(
                 occurrence,
                 request.user,
                 until=until,
                 minutes=int(minutes or 0),
+                client_mutation_id=client_mutation_id,
             )
         except PermissionError as exc:
             raise PermissionDenied(str(exc)) from exc

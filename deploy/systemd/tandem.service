@@ -1,0 +1,21 @@
+[Unit]
+Description=Tandem (Docker Compose)
+Documentation=https://github.com/PIKKRR/tandem
+Requires=docker.service
+RequiresMountsFor=/mnt/data
+After=docker.service mnt-data.mount network-online.target
+Wants=network-online.target
+ConditionPathIsMountPoint=/mnt/data
+ConditionPathExists=/mnt/data/tandem/docker-compose.yml
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/mnt/data/tandem
+ExecStart=/usr/bin/docker compose up -d --remove-orphans
+ExecReload=/usr/bin/docker compose up -d --remove-orphans
+ExecStop=/usr/bin/docker compose stop
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target

@@ -238,25 +238,31 @@ export class OfflineService {
     this.removeEventCaches(id);
   }
 
-  queueComplete(id: number, completed: boolean): void {
+  queueComplete(id: number, completed: boolean, clientMutationId?: string): void {
+    const mutationId = clientMutationId ?? this.mutationId();
     this.enqueue({
-      id: this.mutationId(),
+      id: mutationId,
       kind: completed ? 'complete' : 'uncomplete',
       method: 'POST',
       url: `/api/occurrences/${id}/complete/`,
-      body: { completed },
+      body: { completed, client_mutation_id: mutationId },
       createdAt: Date.now(),
       label: completed ? 'Completar evento' : 'Desmarcar evento',
     });
   }
 
-  queueSnooze(id: number, body: { minutes?: number; until?: string }): void {
+  queueSnooze(
+    id: number,
+    body: { minutes?: number; until?: string },
+    clientMutationId?: string,
+  ): void {
+    const mutationId = clientMutationId ?? this.mutationId();
     this.enqueue({
-      id: this.mutationId(),
+      id: mutationId,
       kind: 'snooze',
       method: 'POST',
       url: `/api/occurrences/${id}/snooze/`,
-      body,
+      body: { ...body, client_mutation_id: mutationId },
       createdAt: Date.now(),
       label: 'Posponer evento',
     });

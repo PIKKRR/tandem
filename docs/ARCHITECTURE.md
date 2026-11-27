@@ -32,6 +32,7 @@ proxy Nginx
 - PostgreSQL y Redis viven en la red interna de Compose.
 - Tailscale Serve aporta certificado válido y restringe el acceso al tailnet.
 - El Caddy que ya usa la Raspberry para otros servicios no se modifica.
+- Los contenedores usan `restart: unless-stopped`; `tandem.service` espera a `mnt-data.mount` y ejecuta `docker compose up -d` al arrancar, para que un corte de luz no deje la app caída.
 
 ## 3. Modelo de datos
 
@@ -187,6 +188,7 @@ Auditoría de posposiciones: ocurrencia, usuario, nueva hora, minutos.
 - `pywebpush` envía el payload al endpoint del navegador.
 - El payload incluye `occurrenceId`, `eventId`, `url` y acciones `snooze`/`complete`.
 - Al crear un evento, el backend avisa al otro miembro en un hilo aparte (título, fecha y lugar) para no retrasar el guardado. El aviso respeta `push_enabled` y no repite el push si la creación se reintenta con la misma clave de idempotencia.
+- Al completar o posponer una tarea compartida, el resto de participantes recibe un push con la acción y, en el caso de posponer, la nueva hora. Los reintentos offline no repiten el aviso.
 - `src/sw.js`:
   - precachea la app con Workbox;
   - muestra la notificación;
@@ -265,6 +267,7 @@ Filtros de agenda: `upcoming`, `snoozed`, `completed`, `all`.
 - La UI aplica overlays optimistas sobre la caché. Los eventos creados offline reciben IDs temporales negativos, se muestran como “Pendiente de sincronizar” y no permiten acciones hasta que se crean en el servidor.
 - Al recuperar red (evento `online`, una lectura correcta o un sondeo a `/api/health/` cada 15 s) se vacía la cola en orden.
 - Cada `create-event` lleva un `client_mutation_id` UUID. El backend lo guarda en `Event` con índice único y devuelve el evento existente si la cola reintenta la misma creación tras un cierre, un timeout o un 502, evitando duplicados.
+- Completar y desmarcar son idempotentes por estado: si la persona ya está en el estado pedido, el backend responde sin volver a avisar. Posponer lleva también un `client_mutation_id` que se guarda en `SnoozeLog`; un reintento devuelve la ocurrencia sin crear otro aviso, otra entrega ni otro push.
 - `OfflineService` expone `online`, `pendingCount` y `syncing`; la barra de estado del shell y la agenda muestran “Sin conexión” en lugar de “En directo”.
 - Al cerrar sesión se avisa si hay cambios pendientes y se limpian cola y cachés para no mezclar usuarios.
 

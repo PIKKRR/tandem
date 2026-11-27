@@ -14,8 +14,15 @@ from events.models import (
     OccurrenceParticipant,
     ParticipantStatus,
     ReminderDelivery,
+    SnoozeLog,
 )
-from events.services import dispatch_due_deliveries, notify_event_created
+from events.services import (
+    complete_occurrence,
+    dispatch_due_deliveries,
+    notify_event_created,
+    notify_occurrence_status,
+    snooze_occurrence,
+)
 
 
 class EventApiTests(APITestCase):
@@ -114,6 +121,118 @@ class EventApiTests(APITestCase):
         self.assertIn("Raquel", payload["title"])
         self.assertIn("Medicación compartida", payload["body"])
         self.assertEqual(payload["data"]["url"], f"/events/{event.id}")
+
+    @patch("events.services.schedule_occurrence_status_notification")
+    def test_complete_schedules_notification_for_partner(self, schedule):
+        response = self._create_shared_event()
+        occurrence = (
+            EventOccurrence.objects.filter(event_id=response.data["id"])
+            .order_by("starts_at")
+            .first()
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            complete_occurrence(occurrence, self.raquel)
+            complete_occurrence(occurrence, self.raquel)
+
+        schedule.assert_called_once_with(occurrence.id, self.raquel.id, "completed")
+
+    @patch("events.services.schedule_occurrence_status_notification")
+    def test_snooze_is_idempotent_with_client_key(self, schedule):
+        response = self._create_shared_event()
+        occurrence = (
+            EventOccurrence.objects.filter(event_id=response.data["id"])
+            .order_by("starts_at")
+            .first()
+        )
+        until = timezone.now() + timedelta(hours=2)
+        key = uuid.uuid4()
+
+        with self.captureOnCommitCallbacks(execute=True):
+            snooze_occurrence(occurrence, self.raquel, until, 120, key)
+            snooze_occurrence(occurrence, self.raquel, until, 120, key)
+
+        self.assertEqual(
+            SnoozeLog.objects.filter(
+                occurrence=occurrence, client_mutation_id=key
+            ).count(),
+            1,
+        )
+        self.assertEqual(
+            ReminderDelivery.objects.filter(
+                occurrence=occurrence, is_snooze=True
+            ).count(),
+            1,
+        )
+        schedule.assert_called_once_with(
+            occurrence.id, self.raquel.id, "snoozed", until
+        )
+
+    @patch("accounts.push.send_to_user", return_value=1)
+    def test_completion_notification_targets_pending_partner(self, send_to_user):
+        response = self._create_shared_event()
+        occurrence = (
+            EventOccurrence.objects.filter(event_id=response.data["id"])
+            .order_by("starts_at")
+            .first()
+        )
+        complete_occurrence(occurrence, self.raquel)
+
+        sent = notify_occurrence_status(occurrence.id, self.raquel.id, "completed")
+
+        self.assertEqual(sent, 1)
+        send_to_user.assert_called_once()
+        recipient, payload = send_to_user.call_args.args
+        self.assertEqual(recipient, self.antonio)
+        self.assertIn("Raquel", payload["body"])
+        self.assertIn("completado", payload["body"])
+        self.assertEqual(payload["data"]["occurrenceId"], occurrence.id)
+
+    @patch("accounts.push.send_to_user", return_value=1)
+    def test_snooze_notification_targets_pending_partner(self, send_to_user):
+        response = self._create_shared_event()
+        occurrence = (
+            EventOccurrence.objects.filter(event_id=response.data["id"])
+            .order_by("starts_at")
+            .first()
+        )
+        until = timezone.now() + timedelta(hours=2)
+        snooze_occurrence(occurrence, self.raquel, until, minutes=120)
+
+        sent = notify_occurrence_status(
+            occurrence.id, self.raquel.id, "snoozed", until
+        )
+
+        self.assertEqual(sent, 1)
+        send_to_user.assert_called_once()
+        recipient, payload = send_to_user.call_args.args
+        self.assertEqual(recipient, self.antonio)
+        self.assertIn("Raquel", payload["body"])
+        self.assertIn("pospuesto", payload["body"])
+        self.assertIn("action=snooze", payload["data"]["url"])
+
+    @patch("accounts.push.send_to_user", return_value=1)
+    def test_individual_completion_does_not_notify_partner(self, send_to_user):
+        starts = timezone.now() + timedelta(days=1)
+        response = self.client.post(
+            reverse("event-list"),
+            {
+                "title": "Cita individual",
+                "type": "appointment",
+                "starts_at": starts.isoformat(),
+                "participant_ids": [self.raquel.id],
+                "recurrence": "none",
+            },
+            format="json",
+        )
+        occurrence = EventOccurrence.objects.get(
+            event_id=response.data["id"], is_cancelled=False
+        )
+        complete_occurrence(occurrence, self.raquel)
+
+        sent = notify_occurrence_status(occurrence.id, self.raquel.id, "completed")
+
+        self.assertEqual(sent, 0)
+        send_to_user.assert_not_called()
 
     def test_occurrence_list_filters_shared_status(self):
         create_response = self._create_shared_event()
