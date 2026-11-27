@@ -1,8 +1,9 @@
 import logging
+import threading
 from datetime import UTC, datetime, timedelta
 
 from django.conf import settings
-from django.db import transaction
+from django.db import close_old_connections, transaction
 from django.utils import timezone
 
 from events.models import (
@@ -164,6 +165,71 @@ def sync_and_schedule(event: Event) -> list[EventOccurrence]:
     occurrences = sync_event_occurrences(event)
     rebuild_deliveries(event)
     return occurrences
+
+
+def event_created_payload(event: Event, actor) -> dict:
+    tz = event_timezone(event)
+    local = event.starts_at.astimezone(tz)
+    if event.all_day:
+        when = f"el {local:%d/%m/%Y}"
+    else:
+        when = f"el {local:%d/%m/%Y} a las {local:%H:%M}"
+    creator = getattr(actor, "name", None) or getattr(actor, "username", "Alguien")
+    body = f"«{event.title}» · {when}"
+    if event.location:
+        body += f" · {event.location}"
+    return {
+        "title": f"Nuevo evento de {creator}",
+        "body": body,
+        "icon": settings.PUSH_ICON,
+        "badge": settings.PUSH_BADGE,
+        "tag": f"event-created-{event.id}",
+        "renotify": True,
+        "requireInteraction": False,
+        "data": {"url": f"/events/{event.id}", "eventId": event.id},
+    }
+
+
+def notify_event_created(event_id: int, actor_id: int | None = None) -> int:
+    """Avisa por push al otro miembro de la pareja de que hay un evento nuevo."""
+
+    from accounts.push import send_to_user
+
+    try:
+        event = Event.objects.select_related("couple", "created_by").get(pk=event_id)
+    except Event.DoesNotExist:
+        return 0
+
+    recipients = event.couple.members.filter(is_active=True, push_enabled=True)
+    if actor_id is not None:
+        recipients = recipients.exclude(pk=actor_id)
+
+    payload = event_created_payload(event, event.created_by)
+    sent = 0
+    for recipient in recipients:
+        sent += send_to_user(recipient, payload)
+    return sent
+
+
+def _notify_event_created_worker(event_id: int, actor_id: int | None) -> None:
+    close_old_connections()
+    try:
+        notify_event_created(event_id, actor_id)
+    except Exception:  # noqa: BLE001 - un push nunca debe romper la creación
+        logger.exception("No se pudo notificar la creación del evento %s", event_id)
+    finally:
+        close_old_connections()
+
+
+def schedule_event_created_notification(event_id: int, actor_id: int | None) -> None:
+    """Lanza el envío en segundo plano para no retrasar la respuesta al crear."""
+
+    threading.Thread(
+        target=_notify_event_created_worker,
+        args=(event_id, actor_id),
+        name=f"tandem-push-event-{event_id}",
+        daemon=True,
+    ).start()
 
 
 def global_status(occurrence: EventOccurrence, now: datetime | None = None) -> str:

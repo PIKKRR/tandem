@@ -31,9 +31,10 @@ PWA instalable, responsive, con modo claro/oscuro, notificaciones Web Push nativ
 - Regla de finalización compartida.
 - WebSockets para reflejar cambios al instante.
 - Push nativo con claves VAPID propias.
+- Aviso push al otro miembro cuando uno crea un evento, con título y fecha.
 - Calendario mes/semana/día y agenda con filtros.
 - Avatar propio con recorte cuadrado y fallback a iniciales.
-- Modo sin conexión: caché de la última agenda, cola de cambios y sincronización automática al volver la red.
+- Modo sin conexión: caché de la última agenda, cola de cambios y sincronización automática al volver la red, con clave de idempotencia para no duplicar eventos al reintentar.
 - Instalación como PWA en iOS/Android/escritorio.
 
 ## Arquitectura
@@ -162,6 +163,7 @@ curl -fsS https://raspberrypi.tailXXXX.ts.net:8444/api/health/
 
 - Las claves VAPID se generan con `scripts/bootstrap_env.py` o `scripts/generate_vapid.py`.
 - La app pide permiso desde **Ajustes → Notificaciones**.
+- Al crear un evento, el otro miembro recibe un push inmediato con el título y la fecha. Se envía en segundo plano para no retrasar el guardado y respeta `push_enabled`.
 - En iPhone hay que instalar primero la PWA en la pantalla de inicio y abrirla desde ahí (iOS 16.4+). Safari no permite push en una pestaña normal.
 - El scheduler revisa avisos cada 30 segundos y envía los que correspondan.
 - Posponer crea un aviso nuevo sin modificar la hora original del evento.

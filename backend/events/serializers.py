@@ -15,7 +15,11 @@ from events.models import (
 )
 from events.realtime import emit_event_changed
 from events.recurrence import event_timezone
-from events.services import global_status, sync_and_schedule
+from events.services import (
+    global_status,
+    schedule_event_created_notification,
+    sync_and_schedule,
+)
 
 WEEKDAY_LABELS = ["L", "M", "X", "J", "V", "S", "D"]
 
@@ -46,6 +50,9 @@ class EventSerializer(serializers.ModelSerializer):
     is_recurring = serializers.BooleanField(read_only=True)
     is_shared = serializers.BooleanField(read_only=True)
     couple_id = serializers.IntegerField(read_only=True)
+    client_mutation_id = serializers.UUIDField(
+        write_only=True, required=False, allow_null=True
+    )
 
     class Meta:
         model = Event
@@ -69,6 +76,7 @@ class EventSerializer(serializers.ModelSerializer):
             "participants",
             "participant_ids",
             "reminders",
+            "client_mutation_id",
             "created_by",
             "is_recurring",
             "is_shared",
@@ -192,13 +200,33 @@ class EventSerializer(serializers.ModelSerializer):
         reminder_data = validated_data.pop("reminders", [])
         validated_data.pop("participant_ids", None)
         participant_ids = validated_data.pop("_participant_ids", [])
+        client_mutation_id = validated_data.pop("client_mutation_id", None)
         request = self.context["request"]
-        event = Event.objects.create(
-            couple=request.user.couple,
-            created_by=request.user,
-            timezone=validated_data.pop("timezone", request.user.timezone or settings.TANDEM_TIME_ZONE),
-            **validated_data,
+        timezone_name = validated_data.pop(
+            "timezone", request.user.timezone or settings.TANDEM_TIME_ZONE
         )
+
+        if client_mutation_id:
+            event, created = Event.objects.get_or_create(
+                couple=request.user.couple,
+                client_mutation_id=client_mutation_id,
+                defaults={
+                    "created_by": request.user,
+                    "timezone": timezone_name,
+                    **validated_data,
+                },
+            )
+            if not created:
+                # Reintento de una creación ya confirmada: no se duplica.
+                return event
+        else:
+            event = Event.objects.create(
+                couple=request.user.couple,
+                created_by=request.user,
+                timezone=timezone_name,
+                **validated_data,
+            )
+
         event.participants.set(participant_ids)
         for reminder in reminder_data:
             ReminderRule.objects.create(
@@ -209,6 +237,9 @@ class EventSerializer(serializers.ModelSerializer):
             )
         sync_and_schedule(event)
         transaction.on_commit(lambda: emit_event_changed(event))
+        transaction.on_commit(
+            lambda: schedule_event_created_notification(event.id, request.user.id)
+        )
         return event
 
     @transaction.atomic

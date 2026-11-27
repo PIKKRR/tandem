@@ -1,4 +1,5 @@
 from datetime import timedelta
+import uuid
 from unittest.mock import patch
 
 from django.urls import reverse
@@ -14,7 +15,7 @@ from events.models import (
     ParticipantStatus,
     ReminderDelivery,
 )
-from events.services import dispatch_due_deliveries
+from events.services import dispatch_due_deliveries, notify_event_created
 
 
 class EventApiTests(APITestCase):
@@ -77,6 +78,42 @@ class EventApiTests(APITestCase):
                 occurrence__event=event, status="pending"
             ).exists()
         )
+
+    @patch("events.serializers.schedule_event_created_notification")
+    def test_create_event_schedules_partner_notification(self, schedule):
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self._create_shared_event()
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        schedule.assert_called_once_with(response.data["id"], self.raquel.id)
+
+    def test_create_event_is_idempotent_with_client_key(self):
+        key = str(uuid.uuid4())
+
+        first = self._create_shared_event(client_mutation_id=key)
+        second = self._create_shared_event(client_mutation_id=key)
+
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED, first.data)
+        self.assertEqual(second.status_code, status.HTTP_201_CREATED, second.data)
+        self.assertEqual(first.data["id"], second.data["id"])
+        self.assertEqual(Event.objects.filter(client_mutation_id=key).count(), 1)
+        self.assertGreater(
+            EventOccurrence.objects.filter(event_id=first.data["id"]).count(), 0
+        )
+
+    @patch("accounts.push.send_to_user", return_value=1)
+    def test_event_created_notification_targets_partner(self, send_to_user):
+        response = self._create_shared_event()
+        event = Event.objects.get(pk=response.data["id"])
+
+        sent = notify_event_created(event.id, self.raquel.id)
+
+        self.assertEqual(sent, 1)
+        send_to_user.assert_called_once()
+        recipient, payload = send_to_user.call_args.args
+        self.assertEqual(recipient, self.antonio)
+        self.assertIn("Raquel", payload["title"])
+        self.assertIn("Medicación compartida", payload["body"])
+        self.assertEqual(payload["data"]["url"], f"/events/{event.id}")
 
     def test_occurrence_list_filters_shared_status(self):
         create_response = self._create_shared_event()

@@ -40,6 +40,13 @@ class Event(models.Model):
     couple = models.ForeignKey(
         "accounts.Couple", on_delete=models.CASCADE, related_name="events"
     )
+    client_mutation_id = models.UUIDField(
+        null=True,
+        blank=True,
+        unique=True,
+        editable=False,
+        help_text="Clave de idempotencia enviada por el cliente al crear el evento.",
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,

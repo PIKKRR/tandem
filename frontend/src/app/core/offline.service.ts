@@ -189,16 +189,17 @@ export class OfflineService {
   }
 
   // ── Cola de escritura ───────────────────────────────────────
-  queueCreateEvent(payload: EventPayload): EventSeries {
+  queueCreateEvent(payload: EventPayload, clientMutationId?: string): EventSeries {
     const tempEventId = this.nextTempId();
     const tempOccurrenceId = this.nextTempId();
     const event = this.buildSyntheticEvent(payload, tempEventId);
+    const mutationId = clientMutationId ?? this.mutationId();
     this.enqueue({
-      id: this.mutationId(),
+      id: mutationId,
       kind: 'create-event',
       method: 'POST',
       url: '/api/events/',
-      body: payload,
+      body: { ...payload, client_mutation_id: mutationId },
       createdAt: Date.now(),
       label: `Crear «${payload.title}»`,
       tempEventId,

@@ -56,9 +56,11 @@ export class EventService {
   }
 
   async createEvent(payload: EventPayload): Promise<EventSeries> {
+    const clientMutationId = this.newMutationId();
+    const body = { ...payload, client_mutation_id: clientMutationId };
     try {
       const event = await firstValueFrom(
-        this.http.post<EventSeries>(`${API}/events/`, payload),
+        this.http.post<EventSeries>(`${API}/events/`, body),
       );
       this.offline.markOnline();
       this.offline.cacheEvent(event);
@@ -67,7 +69,7 @@ export class EventService {
     } catch (error) {
       if (!isOfflineError(error)) throw error;
       this.offline.markOffline();
-      const event = this.offline.queueCreateEvent(payload);
+      const event = this.offline.queueCreateEvent(payload, clientMutationId);
       this.refreshService.bump();
       return event;
     }
@@ -246,6 +248,13 @@ export class EventService {
       }
       throw error;
     }
+  }
+
+  private newMutationId(): string {
+    if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+      return crypto.randomUUID();
+    }
+    return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
   }
 
   private params(query: OccurrenceQuery): HttpParams {

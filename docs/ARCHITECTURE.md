@@ -186,6 +186,7 @@ Auditoría de posposiciones: ocurrencia, usuario, nueva hora, minutos.
 - Claves VAPID propias; no hay Firebase ni servicios de terceros.
 - `pywebpush` envía el payload al endpoint del navegador.
 - El payload incluye `occurrenceId`, `eventId`, `url` y acciones `snooze`/`complete`.
+- Al crear un evento, el backend avisa al otro miembro en un hilo aparte (título, fecha y lugar) para no retrasar el guardado. El aviso respeta `push_enabled` y no repite el push si la creación se reintenta con la misma clave de idempotencia.
 - `src/sw.js`:
   - precachea la app con Workbox;
   - muestra la notificación;
@@ -263,6 +264,7 @@ Filtros de agenda: `upcoming`, `snoozed`, `completed`, `all`.
   - posponer.
 - La UI aplica overlays optimistas sobre la caché. Los eventos creados offline reciben IDs temporales negativos, se muestran como “Pendiente de sincronizar” y no permiten acciones hasta que se crean en el servidor.
 - Al recuperar red (evento `online`, una lectura correcta o un sondeo a `/api/health/` cada 15 s) se vacía la cola en orden.
+- Cada `create-event` lleva un `client_mutation_id` UUID. El backend lo guarda en `Event` con índice único y devuelve el evento existente si la cola reintenta la misma creación tras un cierre, un timeout o un 502, evitando duplicados.
 - `OfflineService` expone `online`, `pendingCount` y `syncing`; la barra de estado del shell y la agenda muestran “Sin conexión” en lugar de “En directo”.
 - Al cerrar sesión se avisa si hay cambios pendientes y se limpian cola y cachés para no mezclar usuarios.
 
