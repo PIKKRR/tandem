@@ -1,0 +1,780 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+
+import { apiErrorMessage } from './api.util';
+import { AuthService } from './auth.service';
+import { addDays, recurrenceDescription } from './date.util';
+import {
+  Couple,
+  EventPayload,
+  EventSeries,
+  Occurrence,
+  OccurrenceQuery,
+  ParticipantState,
+  typeLabel,
+} from './models';
+import { RefreshService } from './refresh.service';
+import { ToastService } from './toast.service';
+
+export type MutationKind =
+  | 'create-event'
+  | 'update-event'
+  | 'delete-event'
+  | 'complete'
+  | 'uncomplete'
+  | 'snooze';
+
+export interface PendingMutation {
+  id: string;
+  kind: MutationKind;
+  method: 'POST' | 'PATCH' | 'DELETE';
+  url: string;
+  body?: unknown;
+  createdAt: number;
+  label: string;
+  tempEventId?: number;
+  tempOccurrenceId?: number;
+}
+
+interface CacheEntry<T> {
+  at: number;
+  data: T;
+}
+
+const QUEUE_KEY = 'tandem.offline.queue';
+const CACHE_PREFIX = 'tandem.cache.';
+const OCCURRENCE_PREFIX = 'tandem.cache.occ.';
+const EVENT_OCCURRENCE_PREFIX = 'tandem.cache.eventocc.';
+const EVENT_PREFIX = 'tandem.cache.event.';
+const MAX_OCCURRENCE_CACHES = 30;
+
+export function isOfflineError(error: unknown): boolean {
+  return (
+    error instanceof HttpErrorResponse &&
+    [0, 502, 503, 504].includes(error.status)
+  );
+}
+
+@Injectable({ providedIn: 'root' })
+export class OfflineService {
+  private http = inject(HttpClient);
+  private auth = inject(AuthService);
+  private toast = inject(ToastService);
+  private refresh = inject(RefreshService);
+
+  private _online = signal(
+    typeof navigator === 'undefined' ? true : navigator.onLine,
+  );
+  private _pending = signal<PendingMutation[]>(this.readQueue());
+  private _syncing = signal(false);
+  private tempCounter = 0;
+  private flushTimer: ReturnType<typeof setTimeout> | null = null;
+
+  readonly online = this._online.asReadonly();
+  readonly pending = this._pending.asReadonly();
+  readonly pendingCount = computed(() => this._pending().length);
+  readonly syncing = this._syncing.asReadonly();
+
+  constructor() {
+    if (typeof window === 'undefined') return;
+    window.addEventListener('online', () => {
+      this._online.set(true);
+      void this.flush();
+    });
+    window.addEventListener('offline', () => this._online.set(false));
+    window.setInterval(() => {
+      if (!this._online()) void this.probe();
+    }, 15_000);
+    window.setTimeout(() => void this.flush(), 1_200);
+  }
+
+  markOnline(): void {
+    if (!this._online()) {
+      this._online.set(true);
+      void this.flush();
+    }
+  }
+
+  markOffline(): void {
+    this._online.set(false);
+  }
+
+  async probe(): Promise<void> {
+    try {
+      await firstValueFrom(this.http.get('/api/health/'));
+      this.markOnline();
+    } catch {
+      this._online.set(false);
+    }
+  }
+
+  // ── Caché de lectura ────────────────────────────────────────
+  getCachedCouple(): Couple | null {
+    return this.readCache<Couple>(`${CACHE_PREFIX}couple`);
+  }
+
+  cacheCouple(couple: Couple): void {
+    this.writeCache(`${CACHE_PREFIX}couple`, couple);
+  }
+
+  getCachedEvent(id: number): EventSeries | null {
+    return this.readCache<EventSeries>(`${EVENT_PREFIX}${id}`);
+  }
+
+  cacheEvent(event: EventSeries): void {
+    this.writeCache(`${EVENT_PREFIX}${event.id}`, event);
+  }
+
+  getCachedEventOccurrences(eventId: number): Occurrence[] | null {
+    return this.readCache<Occurrence[]>(
+      `${EVENT_OCCURRENCE_PREFIX}${eventId}`,
+    );
+  }
+
+  cacheEventOccurrences(eventId: number, occurrences: Occurrence[]): void {
+    this.writeCache(`${EVENT_OCCURRENCE_PREFIX}${eventId}`, occurrences);
+  }
+
+  getCachedOccurrences(query: OccurrenceQuery): Occurrence[] | null {
+    return this.readCache<Occurrence[]>(this.occurrenceKey(query));
+  }
+
+  cacheOccurrences(query: OccurrenceQuery, occurrences: Occurrence[]): void {
+    this.writeCache(this.occurrenceKey(query), occurrences);
+    this.pruneOccurrenceCaches();
+  }
+
+  getCachedOccurrence(id: number): Occurrence | null {
+    const direct = this.readCache<Occurrence>(`${OCCURRENCE_PREFIX}one.${id}`);
+    if (direct) return direct;
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (!key || !key.startsWith(OCCURRENCE_PREFIX)) continue;
+      const entry = this.readCache<Occurrence[] | Occurrence>(key);
+      if (!entry) continue;
+      const list = Array.isArray(entry) ? entry : [entry];
+      const found = list.find((item) => item.id === id);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  cacheOccurrence(occurrence: Occurrence): void {
+    this.writeCache(`${OCCURRENCE_PREFIX}one.${occurrence.id}`, occurrence);
+  }
+
+  removeEventCaches(eventId: number): void {
+    this.removeCache(`${EVENT_PREFIX}${eventId}`);
+    this.removeCache(`${EVENT_OCCURRENCE_PREFIX}${eventId}`);
+    for (let index = localStorage.length - 1; index >= 0; index -= 1) {
+      const key = localStorage.key(index);
+      if (!key?.startsWith(OCCURRENCE_PREFIX)) continue;
+      const list = this.readCache<Occurrence[]>(key);
+      if (!Array.isArray(list)) continue;
+      const filtered = list.filter((item) => item.event_id !== eventId);
+      if (filtered.length !== list.length) this.writeCache(key, filtered);
+    }
+  }
+
+  clearAll(): void {
+    if (typeof localStorage === 'undefined') return;
+    const keys: string[] = [];
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (key?.startsWith(CACHE_PREFIX) || key === QUEUE_KEY) keys.push(key);
+    }
+    keys.forEach((key) => localStorage.removeItem(key));
+    this._pending.set([]);
+  }
+
+  // ── Cola de escritura ───────────────────────────────────────
+  queueCreateEvent(payload: EventPayload): EventSeries {
+    const tempEventId = this.nextTempId();
+    const tempOccurrenceId = this.nextTempId();
+    const event = this.buildSyntheticEvent(payload, tempEventId);
+    this.enqueue({
+      id: this.mutationId(),
+      kind: 'create-event',
+      method: 'POST',
+      url: '/api/events/',
+      body: payload,
+      createdAt: Date.now(),
+      label: `Crear «${payload.title}»`,
+      tempEventId,
+      tempOccurrenceId,
+    });
+    return event;
+  }
+
+  queueUpdateEvent(id: number, payload: Partial<EventPayload>): EventSeries | null {
+    this.enqueue({
+      id: this.mutationId(),
+      kind: 'update-event',
+      method: 'PATCH',
+      url: `/api/events/${id}/`,
+      body: payload,
+      createdAt: Date.now(),
+      label: `Editar «${payload.title ?? `evento ${id}`}»`,
+    });
+    const cached = this.getCachedEvent(id);
+    if (!cached) return null;
+    const updated = this.mergeEvent(cached, payload);
+    this.cacheEvent(updated);
+    return updated;
+  }
+
+  queueDeleteEvent(id: number): void {
+    this.enqueue({
+      id: this.mutationId(),
+      kind: 'delete-event',
+      method: 'DELETE',
+      url: `/api/events/${id}/`,
+      body: undefined,
+      createdAt: Date.now(),
+      label: `Eliminar evento ${id}`,
+    });
+    this.removeEventCaches(id);
+  }
+
+  queueComplete(id: number, completed: boolean): void {
+    this.enqueue({
+      id: this.mutationId(),
+      kind: completed ? 'complete' : 'uncomplete',
+      method: 'POST',
+      url: `/api/occurrences/${id}/complete/`,
+      body: { completed },
+      createdAt: Date.now(),
+      label: completed ? 'Completar evento' : 'Desmarcar evento',
+    });
+  }
+
+  queueSnooze(id: number, body: { minutes?: number; until?: string }): void {
+    this.enqueue({
+      id: this.mutationId(),
+      kind: 'snooze',
+      method: 'POST',
+      url: `/api/occurrences/${id}/snooze/`,
+      body,
+      createdAt: Date.now(),
+      label: 'Posponer evento',
+    });
+  }
+
+  async flush(): Promise<void> {
+    if (!this._online() || this._syncing() || this._pending().length === 0) return;
+    if (!this.auth.user()) return;
+    this._syncing.set(true);
+    let synced = 0;
+    const errors: string[] = [];
+    for (const mutation of [...this._pending()]) {
+      try {
+        await firstValueFrom(
+          this.http.request(mutation.method, mutation.url, {
+            body: mutation.body,
+          }),
+        );
+        this.removeMutation(mutation.id);
+        synced += 1;
+      } catch (error) {
+        if (isOfflineError(error) || (error instanceof HttpErrorResponse && error.status === 401)) {
+          if (isOfflineError(error)) this._online.set(false);
+          break;
+        }
+        this.removeMutation(mutation.id);
+        errors.push(apiErrorMessage(error, `No se pudo sincronizar: ${mutation.label}`));
+      }
+    }
+    this._syncing.set(false);
+    if (synced > 0) {
+      this.refresh.bump();
+      this.toast.show(
+        synced === 1 ? 'Cambio sincronizado' : `${synced} cambios sincronizados`,
+        'success',
+      );
+    }
+    if (errors.length > 0) this.toast.show(errors[0], 'error');
+  }
+
+  // ── Overlays offline ────────────────────────────────────────
+  applyOccurrenceOverlays(
+    occurrences: Occurrence[],
+    query: OccurrenceQuery,
+  ): Occurrence[] {
+    let list = occurrences.map((occurrence) => ({ ...occurrence }));
+    for (const mutation of this._pending()) {
+      if (mutation.kind === 'delete-event') {
+        list = list.filter((occurrence) => occurrence.event_id !== this.eventIdFromUrl(mutation));
+      } else if (mutation.kind === 'update-event') {
+        const eventId = this.eventIdFromUrl(mutation);
+        list = list.map((occurrence) =>
+          occurrence.event_id === eventId
+            ? this.mergeOccurrence(occurrence, mutation.body as Partial<EventPayload>)
+            : occurrence,
+        );
+      } else if (mutation.kind === 'complete' || mutation.kind === 'uncomplete') {
+        const occurrenceId = this.occurrenceIdFromUrl(mutation);
+        list = list.map((occurrence) =>
+          occurrence.id === occurrenceId
+            ? this.applyCompletion(
+                occurrence,
+                Boolean((mutation.body as { completed?: boolean })?.completed),
+              )
+            : occurrence,
+        );
+      } else if (mutation.kind === 'snooze') {
+        const occurrenceId = this.occurrenceIdFromUrl(mutation);
+        list = list.map((occurrence) =>
+          occurrence.id === occurrenceId
+            ? this.applySnooze(occurrence, mutation.body as { minutes?: number; until?: string })
+            : occurrence,
+        );
+      }
+    }
+
+    for (const mutation of this._pending()) {
+      if (mutation.kind !== 'create-event' || !mutation.tempEventId) continue;
+      const event = this.buildSyntheticEvent(
+        mutation.body as EventPayload,
+        mutation.tempEventId,
+      );
+      const occurrence = this.buildSyntheticOccurrence(
+        event,
+        mutation.tempOccurrenceId ?? mutation.tempEventId - 1,
+      );
+      if (this.matchesQuery(occurrence, query)) list.push(occurrence);
+    }
+
+    return list.sort(
+      (a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime(),
+    );
+  }
+
+  applyOneOccurrence(occurrence: Occurrence): Occurrence {
+    let result = { ...occurrence };
+    for (const mutation of this._pending()) {
+      if (
+        mutation.kind === 'delete-event' &&
+        result.event_id === this.eventIdFromUrl(mutation)
+      ) {
+        return result;
+      }
+      if (
+        mutation.kind === 'update-event' &&
+        result.event_id === this.eventIdFromUrl(mutation)
+      ) {
+        result = this.mergeOccurrence(result, mutation.body as Partial<EventPayload>);
+      }
+      if (
+        (mutation.kind === 'complete' || mutation.kind === 'uncomplete') &&
+        result.id === this.occurrenceIdFromUrl(mutation)
+      ) {
+        result = this.applyCompletion(
+          result,
+          Boolean((mutation.body as { completed?: boolean })?.completed),
+        );
+      }
+      if (mutation.kind === 'snooze' && result.id === this.occurrenceIdFromUrl(mutation)) {
+        result = this.applySnooze(
+          result,
+          mutation.body as { minutes?: number; until?: string },
+        );
+      }
+    }
+    return result;
+  }
+
+  applyEvent(event: EventSeries): EventSeries {
+    let result = { ...event };
+    for (const mutation of this._pending()) {
+      if (mutation.kind === 'delete-event' && result.id === this.eventIdFromUrl(mutation)) {
+        return result;
+      }
+      if (mutation.kind === 'update-event' && result.id === this.eventIdFromUrl(mutation)) {
+        result = this.mergeEvent(result, mutation.body as Partial<EventPayload>);
+      }
+    }
+    return result;
+  }
+
+  isEventDeleted(id: number): boolean {
+    return this._pending().some(
+      (mutation) =>
+        mutation.kind === 'delete-event' && this.eventIdFromUrl(mutation) === id,
+    );
+  }
+
+  getQueuedCreateEvent(id: number): EventSeries | null {
+    const mutation = this._pending().find(
+      (item) => item.kind === 'create-event' && item.tempEventId === id,
+    );
+    if (!mutation?.tempEventId) return null;
+    return this.buildSyntheticEvent(mutation.body as EventPayload, mutation.tempEventId);
+  }
+
+  getQueuedCreateOccurrence(eventId: number): Occurrence | null {
+    const event = this.getQueuedCreateEvent(eventId);
+    if (!event) return null;
+    const mutation = this._pending().find(
+      (item) => item.kind === 'create-event' && item.tempEventId === eventId,
+    );
+    return this.buildSyntheticOccurrence(
+      event,
+      mutation?.tempOccurrenceId ?? eventId - 1,
+    );
+  }
+
+  buildSyntheticEvent(payload: EventPayload, tempEventId: number): EventSeries {
+    const couple = this.getCachedCouple();
+    const me = this.auth.user();
+    const members = couple?.members ?? (me ? [me] : []);
+    const participants = members.filter((member) =>
+      payload.participant_ids.includes(member.id),
+    );
+    if (participants.length === 0 && me) participants.push(me);
+    const now = new Date().toISOString();
+    return {
+      id: tempEventId,
+      couple_id: couple?.id ?? 0,
+      title: payload.title,
+      description: payload.description ?? '',
+      type: payload.type,
+      type_label: typeLabel(payload.type),
+      location: payload.location ?? '',
+      starts_at: payload.starts_at,
+      ends_at: payload.ends_at ?? null,
+      all_day: payload.all_day ?? false,
+      timezone: payload.timezone ?? 'Europe/Madrid',
+      recurrence: payload.recurrence,
+      recurrence_label: recurrenceDescription(
+        payload.recurrence,
+        payload.recurrence_interval ?? 1,
+        payload.recurrence_weekdays ?? [],
+        payload.recurrence_end_date ?? null,
+      ),
+      recurrence_interval: payload.recurrence_interval ?? 1,
+      recurrence_weekdays: payload.recurrence_weekdays ?? [],
+      recurrence_end_date: payload.recurrence_end_date ?? null,
+      participants,
+      reminders: (payload.reminders ?? []).map((reminder, index) => ({
+        ...reminder,
+        id: tempEventId - 10 - index,
+      })),
+      created_by: me,
+      is_recurring: payload.recurrence !== 'none',
+      is_shared: participants.length > 1,
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+      _offline: true,
+    };
+  }
+
+  buildSyntheticOccurrence(event: EventSeries, tempOccurrenceId: number): Occurrence {
+    const now = new Date().toISOString();
+    const states: ParticipantState[] = event.participants.map((user, index) => ({
+      id: tempOccurrenceId - 1 - index,
+      user,
+      status: 'pending',
+      effective_status: 'pending',
+      completed_at: null,
+      snoozed_until: null,
+    }));
+    return {
+      id: tempOccurrenceId,
+      event_id: event.id,
+      title: event.title,
+      description: event.description,
+      type: event.type,
+      type_label: event.type_label,
+      location: event.location,
+      starts_at: event.starts_at,
+      ends_at: event.ends_at,
+      all_day: event.all_day,
+      recurrence: event.recurrence,
+      recurrence_label: event.recurrence_label,
+      is_recurring: event.is_recurring,
+      is_shared: event.is_shared,
+      participant_states: states,
+      global_status: 'pending',
+      my_status: 'pending',
+      my_completed_at: null,
+      my_snoozed_until: null,
+      can_complete: false,
+      event_updated_at: now,
+      reminders: event.reminders,
+      is_cancelled: false,
+      _offline: true,
+    };
+  }
+
+  // ── Internos ────────────────────────────────────────────────
+  private enqueue(mutation: PendingMutation): void {
+    this._pending.update((pending) => [...pending, mutation]);
+    this.writeQueue();
+    if (this._online()) {
+      if (this.flushTimer) clearTimeout(this.flushTimer);
+      this.flushTimer = setTimeout(() => void this.flush(), 5_000);
+    }
+  }
+
+  private removeMutation(id: string): void {
+    this._pending.update((pending) => pending.filter((mutation) => mutation.id !== id));
+    this.writeQueue();
+  }
+
+  private readQueue(): PendingMutation[] {
+    if (typeof localStorage === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem(QUEUE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as PendingMutation[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private writeQueue(): void {
+    try {
+      localStorage.setItem(QUEUE_KEY, JSON.stringify(this._pending()));
+    } catch {
+      // Sin espacio: la cola sigue en memoria.
+    }
+  }
+
+  private mutationId(): string {
+    if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+      return crypto.randomUUID();
+    }
+    return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  }
+
+  private nextTempId(): number {
+    this.tempCounter += 1;
+    return -(Date.now() * 1000 + this.tempCounter);
+  }
+
+  private eventIdFromUrl(mutation: PendingMutation): number {
+    const match = mutation.url.match(/\/events\/(-?\d+)\//);
+    return match ? Number(match[1]) : Number.NaN;
+  }
+
+  private occurrenceIdFromUrl(mutation: PendingMutation): number {
+    const match = mutation.url.match(/\/occurrences\/(-?\d+)\//);
+    return match ? Number(match[1]) : Number.NaN;
+  }
+
+  private mergeEvent(event: EventSeries, payload: Partial<EventPayload>): EventSeries {
+    const couple = this.getCachedCouple();
+    const participants = payload.participant_ids
+      ? (couple?.members ?? []).filter((member) =>
+          payload.participant_ids!.includes(member.id),
+        )
+      : event.participants;
+    return {
+      ...event,
+      title: payload.title ?? event.title,
+      description: payload.description ?? event.description,
+      type: payload.type ?? event.type,
+      type_label: typeLabel(payload.type ?? event.type),
+      location: payload.location ?? event.location,
+      starts_at: payload.starts_at ?? event.starts_at,
+      ends_at: payload.ends_at === undefined ? event.ends_at : payload.ends_at,
+      all_day: payload.all_day ?? event.all_day,
+      recurrence: payload.recurrence ?? event.recurrence,
+      recurrence_interval: payload.recurrence_interval ?? event.recurrence_interval,
+      recurrence_weekdays: payload.recurrence_weekdays ?? event.recurrence_weekdays,
+      recurrence_end_date:
+        payload.recurrence_end_date === undefined
+          ? event.recurrence_end_date
+          : payload.recurrence_end_date,
+      participants,
+      reminders: payload.reminders
+        ? payload.reminders.map((reminder) => ({ ...reminder }))
+        : event.reminders,
+      is_recurring: (payload.recurrence ?? event.recurrence) !== 'none',
+      is_shared: participants.length > 1,
+      updated_at: new Date().toISOString(),
+      _offline: true,
+    };
+  }
+
+  private mergeOccurrence(
+    occurrence: Occurrence,
+    payload: Partial<EventPayload>,
+  ): Occurrence {
+    return {
+      ...occurrence,
+      title: payload.title ?? occurrence.title,
+      description: payload.description ?? occurrence.description,
+      type: payload.type ?? occurrence.type,
+      type_label: typeLabel(payload.type ?? occurrence.type),
+      location: payload.location ?? occurrence.location,
+      starts_at: payload.starts_at ?? occurrence.starts_at,
+      ends_at: payload.ends_at === undefined ? occurrence.ends_at : payload.ends_at,
+      all_day: payload.all_day ?? occurrence.all_day,
+      recurrence: payload.recurrence ?? occurrence.recurrence,
+      is_recurring: (payload.recurrence ?? occurrence.recurrence) !== 'none',
+      event_updated_at: new Date().toISOString(),
+    };
+  }
+
+  private applyCompletion(occurrence: Occurrence, completed: boolean): Occurrence {
+    const me = this.auth.user();
+    if (!me) return occurrence;
+    const states = occurrence.participant_states.map((state) =>
+      state.user.id === me.id
+        ? {
+            ...state,
+            status: completed ? ('completed' as const) : ('pending' as const),
+            effective_status: completed ? ('completed' as const) : ('pending' as const),
+            completed_at: completed ? new Date().toISOString() : null,
+            snoozed_until: null,
+          }
+        : state,
+    );
+    return this.recomputeStatus(occurrence, states);
+  }
+
+  private applySnooze(
+    occurrence: Occurrence,
+    body: { minutes?: number; until?: string },
+  ): Occurrence {
+    const me = this.auth.user();
+    if (!me) return occurrence;
+    const until =
+      body.until ??
+      new Date(Date.now() + (body.minutes ?? 15) * 60_000).toISOString();
+    const states = occurrence.participant_states.map((state) =>
+      state.user.id === me.id
+        ? {
+            ...state,
+            status: 'snoozed' as const,
+            effective_status: 'snoozed' as const,
+            completed_at: null,
+            snoozed_until: until,
+          }
+        : state,
+    );
+    const next = this.recomputeStatus(occurrence, states);
+    return {
+      ...next,
+      my_status: 'snoozed',
+      my_snoozed_until: until,
+      global_status:
+        next.global_status === 'completed' ? 'completed' : 'in_progress',
+    };
+  }
+
+  private recomputeStatus(
+    occurrence: Occurrence,
+    states: ParticipantState[],
+  ): Occurrence {
+    const me = this.auth.user();
+    const myState = states.find((state) => state.user.id === me?.id);
+    const completed = states.length > 0 && states.every(
+      (state) => state.status === 'completed' || state.effective_status === 'completed',
+    );
+    const inProgress =
+      !completed &&
+      states.some(
+        (state) =>
+          state.status === 'completed' ||
+          state.effective_status === 'completed' ||
+          state.effective_status === 'snoozed',
+      );
+    return {
+      ...occurrence,
+      participant_states: states,
+      global_status: completed ? 'completed' : inProgress ? 'in_progress' : 'pending',
+      my_status: myState?.effective_status ?? occurrence.my_status,
+      my_completed_at: myState?.completed_at ?? null,
+      my_snoozed_until:
+        myState?.effective_status === 'snoozed' ? myState.snoozed_until : null,
+    };
+  }
+
+  private matchesQuery(occurrence: Occurrence, query: OccurrenceQuery): boolean {
+    if (query.filter === 'snoozed' || query.filter === 'completed') return false;
+    if (query.event && occurrence.event_id !== query.event) return false;
+    if (query.type && occurrence.type !== query.type) return false;
+    if (
+      query.participant &&
+      !occurrence.participant_states.some((state) => state.user.id === query.participant)
+    ) {
+      return false;
+    }
+    if (query.q) {
+      const needle = query.q.toLowerCase();
+      if (
+        !occurrence.title.toLowerCase().includes(needle) &&
+        !occurrence.description.toLowerCase().includes(needle)
+      ) {
+        return false;
+      }
+    }
+    const start = new Date(occurrence.starts_at);
+    const now = new Date();
+    const from = query.from
+      ? new Date(query.from)
+      : query.filter === 'upcoming'
+        ? now
+        : addDays(now, -30);
+    const to = query.to ? new Date(query.to) : addDays(now, 90);
+    if (start < from || start > to) return false;
+    if (query.filter === 'upcoming' && start < now) return false;
+    return true;
+  }
+
+  private occurrenceKey(query: OccurrenceQuery): string {
+    const entries = Object.entries(query)
+      .filter(([, value]) => value !== undefined && value !== null && value !== '')
+      .sort(([a], [b]) => a.localeCompare(b));
+    return `${OCCURRENCE_PREFIX}${entries.map(([key, value]) => `${key}=${value}`).join('&')}`;
+  }
+
+  private readCache<T>(key: string): T | null {
+    if (typeof localStorage === 'undefined') return null;
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      const entry = JSON.parse(raw) as CacheEntry<T>;
+      return entry?.data ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private writeCache<T>(key: string, data: T): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(key, JSON.stringify({ at: Date.now(), data }));
+    } catch {
+      // Cuota llena: se conserva la copia en memoria de la sesión.
+    }
+  }
+
+  private removeCache(key: string): void {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(key);
+  }
+
+  private pruneOccurrenceCaches(): void {
+    if (typeof localStorage === 'undefined') return;
+    const entries: { key: string; at: number }[] = [];
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (!key?.startsWith(OCCURRENCE_PREFIX)) continue;
+      try {
+        const parsed = JSON.parse(localStorage.getItem(key) ?? '{}') as CacheEntry<unknown>;
+        entries.push({ key, at: parsed.at ?? 0 });
+      } catch {
+        entries.push({ key, at: 0 });
+      }
+    }
+    entries
+      .sort((a, b) => a.at - b.at)
+      .slice(0, Math.max(0, entries.length - MAX_OCCURRENCE_CACHES))
+      .forEach((entry) => localStorage.removeItem(entry.key));
+  }
+}

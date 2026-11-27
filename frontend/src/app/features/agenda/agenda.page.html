@@ -1,0 +1,104 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <p class="eyebrow">Vuestra agenda</p>
+      <h1>Agenda</h1>
+      <p class="page-subtitle">
+        @if (total() > 0) {
+          {{ total() }} {{ total() === 1 ? 'evento' : 'eventos' }} · {{ filterLabel() }}
+        } @else {
+          Todo tranquilo por aquí
+        }
+        @if (!offline.online()) {
+          <span class="offline-status">
+            <app-icon name="wifi-off" [size]="12" />
+            Sin conexión
+          </span>
+        } @else if (realtime.connected()) {
+          <span class="live"><span class="live-dot"></span> En directo</span>
+        }
+      </p>
+    </div>
+    <div class="page-actions">
+      <button
+        class="btn btn--secondary btn--icon-mobile"
+        type="button"
+        [disabled]="refreshing()"
+        aria-label="Actualizar agenda"
+        (click)="load()"
+      >
+        <app-icon name="refresh" [size]="18" />
+        <span class="desktop-only">Actualizar</span>
+      </button>
+      <a class="btn btn--primary" routerLink="/events/new">
+        <app-icon name="plus" [size]="18" />
+        Nuevo evento
+      </a>
+    </div>
+  </header>
+
+  <div class="filter-bar" role="tablist" aria-label="Filtrar agenda">
+    @for (item of filters; track item.value) {
+      <button
+        type="button"
+        class="filter-chip"
+        role="tab"
+        [attr.aria-selected]="filter() === item.value"
+        [class.filter-chip--active]="filter() === item.value"
+        (click)="selectFilter(item.value)"
+      >
+        <app-icon [name]="item.icon" [size]="15" />
+        {{ item.label }}
+      </button>
+    }
+  </div>
+
+  @if (loading()) {
+    <div class="agenda-list" aria-busy="true" aria-label="Cargando agenda">
+      @for (item of [1, 2, 3]; track item) {
+        <div class="skeleton-card">
+          <span class="skeleton skeleton--time"></span>
+          <span class="skeleton skeleton--body"></span>
+        </div>
+      }
+    </div>
+  } @else if (error()) {
+    <div class="error-state">
+      <app-icon name="wifi-off" [size]="28" />
+      <p>{{ error() }}</p>
+      <button class="btn btn--secondary" type="button" (click)="load()">Reintentar</button>
+    </div>
+  } @else if (groups().length === 0) {
+    <app-empty-state
+      icon="calendar-plus"
+      [title]="filter() === 'completed' ? 'Nada completado todavía' : 'No hay eventos aquí'"
+      [message]="
+        filter() === 'snoozed'
+          ? 'Cuando pospongas un aviso aparecerá en esta lista.'
+          : 'Crea una cita, una toma de medicación o un plan para los dos.'
+      "
+    >
+      <a class="btn btn--primary" routerLink="/events/new">
+        <app-icon name="plus" [size]="18" />
+        Crear el primero
+      </a>
+    </app-empty-state>
+  } @else {
+    <div class="agenda-list">
+      @for (group of groups(); track group.key) {
+        <section class="day-group" [attr.aria-label]="group.label">
+          <div class="day-head">
+            <h2>{{ group.label }}</h2>
+            <span>{{ group.sublabel }}</span>
+            <span class="day-count">{{ group.items.length }}</span>
+          </div>
+          <div class="day-items">
+            @for (occurrence of group.items; track occurrence.id) {
+              <app-occurrence-card [occurrence]="occurrence" />
+            }
+          </div>
+        </section>
+      }
+    </div>
+  }
+</div>

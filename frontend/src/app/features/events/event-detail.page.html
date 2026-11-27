@@ -1,0 +1,156 @@
+<div class="page detail-page">
+  <header class="detail-top">
+    <a class="back-link" routerLink="/agenda" aria-label="Volver a la agenda">
+      <app-icon name="chevron-left" [size]="20" />
+    </a>
+    <span class="detail-top-label">Evento</span>
+    <div class="detail-top-actions">
+      @if (event()) {
+        <a class="btn btn--secondary btn--sm" [routerLink]="['/events', event()!.id, 'edit']">
+          <app-icon name="edit" [size]="16" />
+          Editar
+        </a>
+      }
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="detail-loading" aria-busy="true">
+      <span class="skeleton skeleton--hero"></span>
+      <span class="skeleton skeleton--line"></span>
+    </div>
+  } @else if (error() || !event()) {
+    <div class="error-state">
+      <app-icon name="alert" [size]="28" />
+      <p>{{ error() || 'Evento no encontrado.' }}</p>
+      <a class="btn btn--secondary" routerLink="/agenda">Volver</a>
+    </div>
+  } @else {
+    @if (event(); as ev) {
+      <section class="detail-hero" [style.--type-color]="color()">
+        <div class="hero-top">
+          <span class="hero-icon"><app-icon [name]="icon()" [size]="23" /></span>
+          <span class="hero-type">{{ typeName() }}</span>
+          @if (ev.is_recurring) {
+            <span class="hero-badge"><app-icon name="refresh" [size]="12" /> Se repite</span>
+          }
+        </div>
+        <h1>{{ ev.title }}</h1>
+        @if (ev.description) {
+          <p class="hero-description">{{ ev.description }}</p>
+        }
+        <div class="hero-meta">
+          <span><app-icon name="calendar" [size]="15" /> {{ date(ev.starts_at) }}</span>
+          @if (!ev.all_day) {
+            <span><app-icon name="clock" [size]="15" /> {{ time(ev.starts_at) }}@if (ev.ends_at) { – {{ time(ev.ends_at) }}}</span>
+          } @else {
+            <span><app-icon name="clock" [size]="15" /> Todo el día</span>
+          }
+          @if (ev.location) {
+            <span><app-icon name="map-pin" [size]="15" /> {{ ev.location }}</span>
+          }
+        </div>
+      </section>
+
+      <div class="detail-grid">
+        <div class="detail-main">
+          <section class="detail-card">
+            <header class="detail-card-head">
+              <h2>Próximas fechas</h2>
+              <span>{{ occurrences().length }} en total</span>
+            </header>
+            @if (futureOccurrences().length === 0) {
+              <app-empty-state
+                icon="calendar"
+                title="Sin próximas fechas"
+                message="Esta serie ya no tiene ocurrencias futuras."
+              />
+            } @else {
+              <div class="occurrence-stack">
+                @for (occurrence of futureOccurrences(); track occurrence.id) {
+                  <app-occurrence-card [occurrence]="occurrence" />
+                }
+              </div>
+            }
+          </section>
+        </div>
+
+        <aside class="detail-side">
+          <section class="detail-card">
+            <h2>Detalles</h2>
+            <dl class="info-list">
+              <div>
+                <dt>Empieza</dt>
+                <dd>{{ date(ev.starts_at) }}@if (!ev.all_day) {, {{ time(ev.starts_at) }}}</dd>
+              </div>
+              @if (ev.ends_at) {
+                <div>
+                  <dt>Termina</dt>
+                  <dd>{{ date(ev.ends_at) }}@if (!ev.all_day) {, {{ time(ev.ends_at) }}}</dd>
+                </div>
+              }
+              <div>
+                <dt>Repetición</dt>
+                <dd>{{ recurrenceLabel() }}</dd>
+              </div>
+              @if (ev.location) {
+                <div>
+                  <dt>Lugar</dt>
+                  <dd>{{ ev.location }}</dd>
+                </div>
+              }
+            </dl>
+          </section>
+
+          <section class="detail-card">
+            <h2>Participantes</h2>
+            <div class="detail-members">
+              @for (member of ev.participants; track member.id) {
+                <span class="detail-member">
+                  <app-avatar
+                    [name]="member.name"
+                    [color]="member.avatar_color"
+                    [src]="member.avatar_url"
+                    [size]="28"
+                  />
+                  {{ member.name }}
+                </span>
+              }
+            </div>
+            @if (ev.is_shared) {
+              <p class="detail-note">
+                El evento se completará cuando los dos lo marquéis. Hasta entonces queda en curso.
+              </p>
+            }
+          </section>
+
+          <section class="detail-card">
+            <h2>Avisos</h2>
+            @if (ev.reminders.length === 0) {
+              <p class="detail-note">Sin avisos configurados.</p>
+            } @else {
+              <ul class="detail-reminders">
+                @for (reminder of ev.reminders; track reminder.id) {
+                  <li>
+                    <app-icon name="bell" [size]="15" />
+                    {{ reminderLabel(reminder.offset_minutes, reminder.at_time) }}
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+
+          <button
+            class="btn btn--danger-ghost btn--block"
+            type="button"
+            [disabled]="deleting()"
+            (click)="remove()"
+          >
+            <app-icon name="trash" [size]="17" />
+            Eliminar evento
+          </button>
+        </aside>
+      </div>
+    }
+  }
+</div>

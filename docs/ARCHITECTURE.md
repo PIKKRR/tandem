@@ -1,0 +1,282 @@
+# Arquitectura de Tandem
+
+## 1. Objetivo
+
+Aplicación web progresiva para que dos personas gestionen en un único espacio citas, medicación y planes. Cada evento mantiene un estado individual por persona y uno global derivado. Los cambios se sincronizan en tiempo real y los avisos llegan por Web Push nativo.
+
+## 2. Topología de despliegue
+
+```text
+Dispositivo (PWA)
+  │  HTTPS 443/8444 vía Tailscale Serve
+  ▼
+Tailscale Serve (TLS, solo tailnet)
+  │  http://127.0.0.1:8088
+  ▼
+proxy Nginx
+  ├── /            → frontend Nginx (SPA Angular)
+  ├── /api/        → backend:8000
+  ├── /admin/      → backend:8000
+  ├── /static/     → backend:8000
+  └── /ws/         → backend:8000 (Upgrade)
+                         │
+             ┌───────────┴───────────┐
+             ▼                       ▼
+        PostgreSQL 17             Redis 7
+             ▲                       ▲
+        scheduler ───────────────────┘
+        (recordatorios + horizonte)
+```
+
+- Solo el proxy publica un puerto, y únicamente en `127.0.0.1`.
+- PostgreSQL y Redis viven en la red interna de Compose.
+- Tailscale Serve aporta certificado válido y restringe el acceso al tailnet.
+- El Caddy que ya usa la Raspberry para otros servicios no se modifica.
+
+## 3. Modelo de datos
+
+### `accounts.Couple`
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` | BigAuto | |
+| `name` | CharField(80) | “Raquel & Antonio” |
+| `invite_code` | CharField(12), unique | 8 caracteres, generado y rotable |
+| `created_at`, `updated_at` | DateTime | |
+
+Un `Couple` es el tenant. Todas las consultas se filtran por la pareja del usuario autenticado.
+
+### `accounts.User`
+
+Extiende `AbstractUser`.
+
+| Campo | Notas |
+|---|---|
+| `couple` | FK nullable; si se borra la pareja, el usuario queda sin espacio |
+| `display_name` | Nombre visible |
+| `avatar_color` | Hex para el avatar |
+| `timezone` | Por defecto `Europe/Madrid` |
+| `push_enabled` | Permite silenciar avisos |
+| `avatar` | Imagen WebP 512×512 en el volumen `media`; fallback a iniciales |
+
+### `accounts.PushSubscription`
+
+| Campo | Notas |
+|---|---|
+| `user` | FK |
+| `endpoint` | único |
+| `p256dh`, `auth` | claves Web Push |
+| `active` | se desactiva con 404/410 |
+| `last_error` | diagnóstico |
+
+### `events.Event`
+
+Plantilla de la serie.
+
+| Campo | Notas |
+|---|---|
+| `couple` | FK |
+| `created_by` | autor original |
+| `participants` | M2M a usuarios; 1 o 2 |
+| `title`, `description`, `location` | contenido |
+| `type` | `medication`, `appointment`, `other` |
+| `starts_at`, `ends_at` | UTC en base de datos |
+| `all_day` | bool |
+| `timezone` | zona para expandir la recurrencia |
+| `recurrence` | `none`, `daily`, `weekly`, `monthly`, `yearly` |
+| `recurrence_interval` | 1–12 |
+| `recurrence_weekdays` | JSON `[0..6]`, lunes = 0 |
+| `recurrence_end_date` | fecha local inclusiva |
+| `is_active` | permite ocultar la serie |
+
+### `events.EventOccurrence`
+
+Cada fecha materializada de una serie.
+
+| Campo | Notas |
+|---|---|
+| `event` | FK |
+| `starts_at`, `ends_at` | instante concreto |
+| `is_cancelled` | conserva historial al editar la serie |
+
+Restricción única `(event, starts_at)`. Se guardan 30 días de pasado y el horizonte configurado (`OCCURRENCE_HORIZON_DAYS`, 365 por defecto).
+
+### `events.OccurrenceParticipant`
+
+Estado individual por ocurrencia.
+
+| Campo | Notas |
+|---|---|
+| `occurrence`, `user` | únicos juntos |
+| `status` | `pending`, `completed`, `snoozed` |
+| `completed_at` | |
+| `snoozed_until` | |
+
+`effective_status` convierte un `snoozed` caducado en `pending` para la UI.
+
+### `events.ReminderRule`
+
+Varias alertas por serie.
+
+| Campo | Notas |
+|---|---|
+| `offset_minutes` | 0–10080 |
+| `at_time` | hora local opcional, para “1 día antes a las 09:00” |
+| `is_active` | |
+
+### `events.ReminderDelivery`
+
+Aviso concreto que procesará el scheduler.
+
+| Campo | Notas |
+|---|---|
+| `occurrence`, `user`, `rule` | |
+| `scheduled_at` | instante de envío |
+| `sent_at`, `status` | `pending`, `sent`, `skipped`, `failed`, `cancelled` |
+| `is_snooze` | distingue el aviso creado al posponer |
+
+Posponer **no modifica** `occurrence.starts_at`; crea un `ReminderDelivery` nuevo con `is_snooze=true` y la hora elegida.
+
+### `events.SnoozeLog`
+
+Auditoría de posposiciones: ocurrencia, usuario, nueva hora, minutos.
+
+## 4. Estados
+
+### Individual
+
+- `pending` → `completed`.
+- Una persona puede desmarcar (`complete` con `completed=false`).
+
+### Compartido
+
+- `pending`: nadie ha actuado.
+- `in_progress`: al menos uno completó o pospuso, pero no todos completaron.
+- `completed`: **todos** los participantes tienen `status=completed`.
+- Si una persona pospone, la otra sigue viendo su propio estado y el global pasa a “En curso”.
+- Si el aviso se ignora, el estado vuelve a `pending` cuando caduca el snooze; el evento sigue en la agenda.
+
+## 5. Recurrencia
+
+- `dateutil.rrule` con `dtstart` en la zona horaria del evento.
+- Semanal: `byweekday` según `recurrence_weekdays`.
+- Mensual: día del mes del inicio.
+- Anual: mes y día del inicio.
+- El fin de recurrencia es inclusivo.
+- Se materializan hasta 800 ocurrencias por serie y un máximo de 365 días de futuro.
+- El scheduler extiende el horizonte cada 6 horas.
+- Al editar una serie:
+  - se actualizan las ocurrencias futuras;
+  - las futuras sin acciones se cancelan (`is_cancelled=true`);
+  - las pasadas y las que tienen estados se conservan.
+
+## 6. Recordatorios y scheduler
+
+1. Al crear/editar un evento se regeneran los `ReminderDelivery` futuros.
+2. `compute_scheduled_at` calcula `starts_at - offset` y, si hay `at_time`, sustituye la hora local.
+3. El contenedor `scheduler` ejecuta cada 30 s:
+   - caduca snoozes vencidos;
+   - envía avisos pendientes;
+   - extiende el horizonte cada 6 h.
+4. Si no hay suscripciones, el aviso se marca `skipped`; el evento sigue visible en la app.
+5. Un 404/410 de Web Push desactiva la suscripción.
+
+## 7. Web Push
+
+- Claves VAPID propias; no hay Firebase ni servicios de terceros.
+- `pywebpush` envía el payload al endpoint del navegador.
+- El payload incluye `occurrenceId`, `eventId`, `url` y acciones `snooze`/`complete`.
+- `src/sw.js`:
+  - precachea la app con Workbox;
+  - muestra la notificación;
+  - al pulsar, abre `/agenda?occurrence=...&action=...`;
+  - si la app ya está abierta, la enfoca y navega.
+- En iOS se exige PWA instalada en pantalla de inicio y permiso explícito.
+
+## 8. Tiempo real
+
+- Django Channels + Redis.
+- Endpoint `ws://.../ws/tandem/?token=<access>`.
+- El middleware valida el JWT y carga el usuario.
+- Cada pareja tiene un grupo `couple_<id>`.
+- Se emiten:
+  - `event.changed`
+  - `event.deleted`
+  - `occurrence.changed`
+  - `couple.changed`
+- El frontend reconecta con backoff, refresca el token si recibe cierre 4401 y hace polling de respaldo cada 45 s.
+
+## 9. Autenticación
+
+- `POST /api/auth/login/` acepta usuario o email.
+- Access token: 30 minutos.
+- Refresh token: 180 días, rotación y blacklist.
+- “Recordarme” guarda la sesión en `localStorage`; sin él, en `sessionStorage`.
+- Interceptor Angular: añade `Bearer`, refresca una vez ante 401 y reintenta.
+- El registro requiere código de invitación; el espacio admite 2 personas.
+- `ALLOW_NEW_COUPLES=false` evita crear espacios públicos.
+
+## 10. API principal
+
+| Método | Ruta | Uso |
+|---|---|---|
+| POST | `/api/auth/login/` | Login |
+| POST | `/api/auth/register/` | Unirse con invitación |
+| POST | `/api/auth/refresh/` | Rotar tokens |
+| POST | `/api/auth/logout/` | Blacklist del refresh |
+| GET/PATCH | `/api/auth/me/` | Perfil |
+| POST/DELETE | `/api/auth/avatar/` | Subir o quitar avatar (multipart, 5 MB, WebP 512) |
+| GET | `/api/auth/couple/` | Espacio + miembros |
+| POST | `/api/auth/couple/rotate-invite/` | Nuevo código |
+| GET/POST | `/api/events/` | Series |
+| GET/PATCH/DELETE | `/api/events/{id}/` | Detalle/edición |
+| GET | `/api/events/{id}/occurrences/` | Fechas de la serie |
+| GET | `/api/occurrences/?from=&to=&filter=` | Calendario/agenda |
+| POST | `/api/occurrences/{id}/complete/` | Marcar/desmarcar |
+| POST | `/api/occurrences/{id}/snooze/` | Posponer |
+| GET | `/api/auth/push/public-key/` | Clave VAPID |
+| POST | `/api/auth/push/subscribe/` | Alta de dispositivo |
+| POST | `/api/auth/push/unsubscribe/` | Baja |
+| POST | `/api/auth/push/test/` | Prueba |
+| GET | `/api/health/` | Healthcheck |
+
+Filtros de agenda: `upcoming`, `snoozed`, `completed`, `all`.
+
+## 11. Frontend
+
+- Angular standalone, signals y control flow nuevo.
+- Servicios: `AuthService`, `EventService`, `RealtimeService`, `PushService`, `ThemeService`, `SnoozeService`, `RefreshService`.
+- Layout:
+  - sidebar en escritorio;
+  - barra inferior + FAB en móvil;
+  - hojas modales para posponer y diálogos de confirmación.
+- Diseño con tokens CSS, tipografía Inter variable y respeto a `prefers-reduced-motion`.
+- Service worker propio con Workbox para precache y push.
+
+## 12. Modo sin conexión
+
+- El service worker precachea la app shell y los assets; las navegaciones offline sirven `index.html`.
+- Las respuestas GET de agenda, calendario, evento y pareja se guardan en `localStorage` con una marca temporal. Se limitan las cachés de ocurrencias a 30.
+- Las mutaciones que fallan por red (`status 0`, 502, 503 o 504) se guardan en una cola persistente:
+  - crear/editar/eliminar evento;
+  - completar/desmarcar;
+  - posponer.
+- La UI aplica overlays optimistas sobre la caché. Los eventos creados offline reciben IDs temporales negativos, se muestran como “Pendiente de sincronizar” y no permiten acciones hasta que se crean en el servidor.
+- Al recuperar red (evento `online`, una lectura correcta o un sondeo a `/api/health/` cada 15 s) se vacía la cola en orden.
+- `OfflineService` expone `online`, `pendingCount` y `syncing`; la barra de estado del shell y la agenda muestran “Sin conexión” en lugar de “En directo”.
+- Al cerrar sesión se avisa si hay cambios pendientes y se limpian cola y cachés para no mezclar usuarios.
+
+## 13. Avatares
+
+- `AvatarView` valida tamaño (5 MB), decodifica con Pillow, corrige orientación EXIF, recorta en cuadrado 512×512 y guarda WebP.
+- El backend escribe en `/app/media/avatars`; el proxy Nginx monta el mismo volumen en `/media` y sirve los archivos en `/uploads/` con caché de 30 días. Se evita `/media/` porque Angular publica ahí las fuentes.
+- Los serializers de miembro y usuario devuelven `avatar_url`; el frontend usa `<img>` con fallback a iniciales si la imagen falla.
+- Subir o quitar avatar requiere conexión.
+
+## 14. Decisiones y límites
+
+- **Materializar ocurrencias** simplifica estados por fecha y recordatorios; el coste es regenerar al editar series.
+- **Redis** es necesario para WebSockets multi-worker; el scheduler es un proceso separado para no bloquear peticiones.
+- **Tailscale Serve** evita gestionar certificados y no abre puertos a Internet.
+- Las excepciones “solo esta ocurrencia” y los adjuntos quedan fuera de esta versión.
+- El calendario semanal usa scroll horizontal en móviles estrechos.

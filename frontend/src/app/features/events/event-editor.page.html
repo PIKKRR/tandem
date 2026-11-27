@@ -1,0 +1,371 @@
+<div class="page editor-page">
+  <header class="editor-head">
+    <a class="back-link" routerLink="/agenda" aria-label="Volver a la agenda">
+      <app-icon name="chevron-left" [size]="20" />
+    </a>
+    <div class="editor-title">
+      <p class="eyebrow">{{ isEditing() ? 'Serie de eventos' : 'Crear' }}</p>
+      <h1>{{ title }}</h1>
+    </div>
+    <button class="btn btn--primary editor-save-top" type="button" [disabled]="saving()" (click)="save()">
+      @if (saving()) {
+        <app-icon name="loader" [size]="18" />
+        Guardando…
+      } @else {
+        Guardar
+      }
+    </button>
+  </header>
+
+  @if (loading()) {
+    <div class="editor-loading" aria-busy="true">
+      <span class="skeleton skeleton--title"></span>
+      <span class="skeleton skeleton--block"></span>
+      <span class="skeleton skeleton--block"></span>
+    </div>
+  } @else if (error() && !form.controls.title.value) {
+    <div class="error-state">
+      <app-icon name="alert" [size]="28" />
+      <p>{{ error() }}</p>
+      <a class="btn btn--secondary" routerLink="/agenda">Volver a la agenda</a>
+    </div>
+  } @else {
+    <form class="editor-form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <section class="form-card">
+        <div class="form-card-head">
+          <span class="form-icon form-icon--rose"><app-icon name="sparkles" [size]="18" /></span>
+          <div>
+            <h2>Qué</h2>
+            <p>Un título claro para que los dos sepáis de qué se trata.</p>
+          </div>
+        </div>
+
+        <label class="field">
+          <span class="label">Título</span>
+          <input
+            class="input input--large"
+            type="text"
+            formControlName="title"
+            autocomplete="off"
+            placeholder="Ej. Medicación de la mañana"
+            data-testid="event-title"
+          />
+          @if (form.controls.title.touched && form.controls.title.invalid) {
+            <span class="field-error">Escribe un título.</span>
+          }
+        </label>
+
+        <div class="field">
+          <span class="label">Tipo</span>
+          <div class="type-picker">
+            @for (type of types; track type.value) {
+              <button
+                type="button"
+                class="type-option"
+                [class.type-option--active]="form.controls.type.value === type.value"
+                [attr.aria-pressed]="form.controls.type.value === type.value"
+                (click)="setType(type.value)"
+              >
+                <app-icon [name]="type.icon" [size]="19" />
+                {{ type.label }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <label class="field">
+          <span class="label">Descripción <span class="optional">opcional</span></span>
+          <textarea
+            class="textarea"
+            formControlName="description"
+            rows="3"
+            placeholder="Detalles, dosis, qué llevar…"
+          ></textarea>
+        </label>
+
+        <label class="field">
+          <span class="label">Lugar <span class="optional">opcional</span></span>
+          <input
+            class="input"
+            type="text"
+            formControlName="location"
+            autocomplete="off"
+            placeholder="Centro de salud, farmacia, casa…"
+          />
+        </label>
+      </section>
+
+      <section class="form-card">
+        <div class="form-card-head">
+          <span class="form-icon form-icon--blue"><app-icon name="calendar" [size]="18" /></span>
+          <div>
+            <h2>Cuándo</h2>
+            <p>La hora original se mantiene aunque pospongáis un aviso.</p>
+          </div>
+        </div>
+
+        <label class="switch-row">
+          <span>
+            <strong>Todo el día</strong>
+            <small>Sin hora concreta.</small>
+          </span>
+          <input
+            type="checkbox"
+            class="switch"
+            [checked]="allDay()"
+            (change)="setAllDay($any($event.target).checked)"
+          />
+        </label>
+
+        <div class="date-grid">
+          <label class="field">
+            <span class="label">Fecha de inicio</span>
+            <input class="input" type="date" formControlName="start_date" />
+          </label>
+          @if (!allDay()) {
+            <label class="field">
+              <span class="label">Hora de inicio</span>
+              <input class="input" type="time" formControlName="start_time" />
+            </label>
+          }
+          <label class="field">
+            <span class="label">Fecha de fin <span class="optional">opcional</span></span>
+            <input class="input" type="date" formControlName="end_date" />
+          </label>
+          @if (!allDay()) {
+            <label class="field">
+              <span class="label">Hora de fin <span class="optional">opcional</span></span>
+              <input class="input" type="time" formControlName="end_time" />
+            </label>
+          }
+        </div>
+
+        @if (startPreview) {
+          <p class="preview-line">
+            <app-icon name="clock" [size]="15" />
+            {{ startPreview }}
+          </p>
+        }
+      </section>
+
+      <section class="form-card">
+        <div class="form-card-head">
+          <span class="form-icon form-icon--orange"><app-icon name="refresh" [size]="18" /></span>
+          <div>
+            <h2>Repetición</h2>
+            <p>Como el calendario del móvil, pero compartido.</p>
+          </div>
+        </div>
+
+        <div class="date-grid">
+          <label class="field">
+            <span class="label">Se repite</span>
+            <select class="select" formControlName="recurrence">
+              @for (item of recurrences; track item.value) {
+                <option [value]="item.value">{{ item.label }}</option>
+              }
+            </select>
+          </label>
+          @if (form.controls.recurrence.value !== 'none') {
+            <label class="field">
+              <span class="label">Cada</span>
+              <span class="input-unit">
+                <input
+                  class="input"
+                  type="number"
+                  min="1"
+                  max="12"
+                  formControlName="recurrence_interval"
+                />
+                <span>{{
+                  form.controls.recurrence.value === 'daily'
+                    ? 'días'
+                    : form.controls.recurrence.value === 'weekly'
+                      ? 'semanas'
+                      : form.controls.recurrence.value === 'monthly'
+                        ? 'meses'
+                        : 'años'
+                }}</span>
+              </span>
+            </label>
+          }
+        </div>
+
+        @if (form.controls.recurrence.value === 'weekly') {
+          <div class="field">
+            <span class="label">Días de la semana</span>
+            <div class="weekday-picker">
+              @for (day of weekdays; track day.value) {
+                <button
+                  type="button"
+                  class="weekday"
+                  [class.weekday--active]="isWeekdaySelected(day.value)"
+                  [attr.aria-pressed]="isWeekdaySelected(day.value)"
+                  [attr.aria-label]="'Día ' + day.label"
+                  (click)="toggleWeekday(day.value)"
+                >
+                  {{ day.label }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        @if (form.controls.recurrence.value !== 'none') {
+          <label class="field field--half">
+            <span class="label">Termina el <span class="optional">opcional</span></span>
+            <input class="input" type="date" formControlName="recurrence_end_date" />
+            <span class="hint">Si lo dejas vacío, la serie continúa.</span>
+          </label>
+        }
+
+        <p class="recurrence-preview">
+          <app-icon name="refresh" [size]="15" />
+          {{ recurrencePreview() }}
+        </p>
+      </section>
+
+      <section class="form-card">
+        <div class="form-card-head">
+          <span class="form-icon form-icon--green"><app-icon name="bell" [size]="18" /></span>
+          <div>
+            <h2>Avisos</h2>
+            <p>Puedes añadir hasta 5 alertas por evento.</p>
+          </div>
+        </div>
+
+        @if (reminders().length > 0) {
+          <ul class="reminder-list">
+            @for (rule of reminders(); track $index) {
+              <li class="reminder-row">
+                <span class="reminder-icon"><app-icon name="bell" [size]="16" /></span>
+                <span class="reminder-text">{{ reminderLabel(rule) }}</span>
+                <button
+                  type="button"
+                  class="icon-btn icon-btn--danger"
+                  aria-label="Quitar aviso"
+                  (click)="removeReminder($index)"
+                >
+                  <app-icon name="x" [size]="16" />
+                </button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted-note">Sin avisos. El evento aparecerá igualmente en la agenda.</p>
+        }
+
+        <div class="preset-row">
+          <button class="preset-chip" type="button" (click)="addReminder(0)">A la hora</button>
+          <button class="preset-chip" type="button" (click)="addReminder(15)">15 min</button>
+          <button class="preset-chip" type="button" (click)="addReminder(60)">1 hora</button>
+          <button class="preset-chip" type="button" (click)="addReminder(120)">2 horas</button>
+          <button class="preset-chip" type="button" (click)="addReminder(1440, '09:00')">
+            1 día antes · 09:00
+          </button>
+        </div>
+
+        <div class="custom-reminder">
+          <input
+            #customMinutes
+            class="input"
+            type="number"
+            min="1"
+            max="10080"
+            placeholder="Minutos antes"
+            aria-label="Minutos antes del aviso personalizado"
+          />
+          <input
+            #customTime
+            class="input"
+            type="time"
+            aria-label="Hora opcional del aviso personalizado"
+          />
+          <button
+            class="btn btn--secondary"
+            type="button"
+            (click)="addCustomReminder(customMinutes.value, customTime.value); customMinutes.value = ''; customTime.value = ''"
+          >
+            Añadir aviso
+          </button>
+        </div>
+      </section>
+
+      <section class="form-card">
+        <div class="form-card-head">
+          <span class="form-icon form-icon--violet"><app-icon name="users" [size]="18" /></span>
+          <div>
+            <h2>Quién</h2>
+            <p>Los dos veréis el evento; cada uno marca su propio estado.</p>
+          </div>
+        </div>
+
+        <div class="quick-participants">
+          <button class="btn btn--ghost btn--sm" type="button" (click)="selectAllParticipants()">
+            Ambos
+          </button>
+          <button class="btn btn--ghost btn--sm" type="button" (click)="selectOnlyMe()">
+            Solo yo
+          </button>
+        </div>
+
+        <div class="participant-picker">
+          @for (member of members(); track member.id) {
+            <button
+              type="button"
+              class="participant-option"
+              [class.participant-option--active]="isSelected(member.id)"
+              [attr.aria-pressed]="isSelected(member.id)"
+              (click)="toggleParticipant(member.id)"
+            >
+              <app-avatar
+                [name]="member.name"
+                [color]="member.avatar_color"
+                [src]="member.avatar_url"
+                [size]="30"
+              />
+              <span>{{ member.name }}</span>
+              @if (isSelected(member.id)) {
+                <app-icon name="check" [size]="15" />
+              }
+            </button>
+          }
+        </div>
+        @if (selectedParticipants().length === 0) {
+          <span class="field-error">Selecciona al menos a una persona.</span>
+        }
+      </section>
+
+      @if (formError()) {
+        <p class="form-error" role="alert">
+          <app-icon name="alert" [size]="16" />
+          {{ formError() }}
+        </p>
+      }
+      @if (error()) {
+        <p class="form-error" role="alert">
+          <app-icon name="alert" [size]="16" />
+          {{ error() }}
+        </p>
+      }
+
+      <div class="editor-actions">
+        @if (isEditing()) {
+          <button class="btn btn--danger-ghost" type="button" [disabled]="deleting()" (click)="remove()">
+            <app-icon name="trash" [size]="17" />
+            Eliminar
+          </button>
+        }
+        <a class="btn btn--secondary" routerLink="/agenda">Cancelar</a>
+        <button class="btn btn--primary" type="submit" [disabled]="saving()">
+          @if (saving()) {
+            <app-icon name="loader" [size]="18" />
+            Guardando…
+          } @else {
+            {{ isEditing() ? 'Guardar cambios' : 'Crear evento' }}
+          }
+        </button>
+      </div>
+    </form>
+  }
+</div>

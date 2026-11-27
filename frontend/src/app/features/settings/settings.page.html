@@ -1,0 +1,353 @@
+<div class="page settings-page">
+  <header class="page-head">
+    <div>
+      <p class="eyebrow">Tu cuenta</p>
+      <h1>Ajustes</h1>
+      <p class="page-subtitle">Perfil, espacio compartido, tema y notificaciones.</p>
+    </div>
+  </header>
+
+  @if (auth.user(); as user) {
+    <section class="settings-card">
+      <header class="settings-head">
+        <div class="profile-preview">
+          <app-avatar
+            [name]="form.controls.display_name.value || user.name"
+            [color]="form.controls.avatar_color.value"
+            [src]="user.avatar_url"
+            [size]="54"
+          />
+          <div>
+            <h2>{{ form.controls.display_name.value || user.name }}</h2>
+            <p>&#64;{{ user.username }}</p>
+          </div>
+        </div>
+      </header>
+
+      <div class="avatar-actions">
+        <input
+          #avatarInput
+          type="file"
+          accept="image/*"
+          hidden
+          (change)="onAvatarSelected($event)"
+        />
+        <button
+          class="btn btn--secondary btn--sm"
+          type="button"
+          [disabled]="avatarBusy() || !offline.online()"
+          (click)="avatarInput.click()"
+        >
+          @if (avatarBusy()) {
+            <app-icon name="loader" [size]="15" />
+            Subiendo…
+          } @else {
+            <app-icon name="camera" [size]="16" />
+            {{ user.avatar_url ? 'Cambiar foto' : 'Subir foto' }}
+          }
+        </button>
+        @if (user.avatar_url) {
+          <button
+            class="btn btn--ghost btn--sm"
+            type="button"
+            [disabled]="avatarBusy()"
+            (click)="removeAvatar()"
+          >
+            Quitar foto
+          </button>
+        }
+        <span class="hint">JPG, PNG o WebP · máximo 5 MB. Se recorta en cuadrado.</span>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="saveProfile()" class="profile-form">
+        <label class="field">
+          <span class="label">Nombre visible</span>
+          <input class="input" type="text" formControlName="display_name" autocomplete="name" />
+          @if (form.controls.display_name.touched && form.controls.display_name.invalid) {
+            <span class="field-error">Escribe tu nombre.</span>
+          }
+        </label>
+
+        <div class="field">
+          <span class="label">Color de tu avatar</span>
+          <div class="color-row">
+            @for (color of colors; track color) {
+              <button
+                type="button"
+                class="color-dot"
+                [style.background]="color"
+                [class.color-dot--active]="form.controls.avatar_color.value === color"
+                [attr.aria-label]="'Elegir color ' + color"
+                [attr.aria-pressed]="form.controls.avatar_color.value === color"
+                (click)="selectColor(color)"
+              ></button>
+            }
+          </div>
+        </div>
+
+        <label class="field">
+          <span class="label">Zona horaria</span>
+          <select class="select" formControlName="timezone">
+            @for (zone of timezones; track zone) {
+              <option [value]="zone">{{ zone }}</option>
+            }
+          </select>
+        </label>
+
+        <div class="form-actions">
+          <button class="btn btn--primary" type="submit" [disabled]="savingProfile() || form.pristine">
+            @if (savingProfile()) {
+              <app-icon name="loader" [size]="17" />
+              Guardando…
+            } @else {
+              Guardar cambios
+            }
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  <section class="settings-card">
+    <header class="settings-head">
+      <div>
+        <h2>Nuestro espacio</h2>
+        <p>Compartido solo por las dos personas del espacio.</p>
+      </div>
+      <app-icon name="users" [size]="20" />
+    </header>
+
+    @if (couple(); as couple) {
+      <div class="invite-box">
+        <div>
+          <p class="label">Código de invitación</p>
+          <p class="invite-code">{{ couple.invite_code }}</p>
+          <p class="hint">Compártelo solo con la persona que quieras invitar.</p>
+        </div>
+        <div class="invite-actions">
+          <button class="btn btn--secondary btn--sm" type="button" (click)="copyInvite()">
+            <app-icon [name]="copied() ? 'check' : 'copy'" [size]="16" />
+            {{ copied() ? 'Copiado' : 'Copiar' }}
+          </button>
+          <button
+            class="btn btn--ghost btn--sm"
+            type="button"
+            [disabled]="rotating()"
+            (click)="rotateInvite()"
+          >
+            <app-icon name="refresh" [size]="15" />
+            Renovar
+          </button>
+        </div>
+      </div>
+
+      <div class="members-list">
+        @for (member of couple.members; track member.id) {
+          <div class="member-row">
+            <app-avatar
+              [name]="member.name"
+              [color]="member.avatar_color"
+              [src]="member.avatar_url"
+              [size]="34"
+            />
+            <div class="member-copy">
+              <span class="member-name">
+                {{ member.name }}
+                @if (member.id === auth.user()?.id) {
+                  <span class="you-badge">Tú</span>
+                }
+              </span>
+              <span class="member-user">&#64;{{ member.username }}</span>
+            </div>
+            <span class="member-state">
+              <app-icon name="check-circle" [size]="16" />
+              En el espacio
+            </span>
+          </div>
+        }
+      </div>
+    }
+  </section>
+
+  <section class="settings-card">
+    <header class="settings-head">
+      <div>
+        <h2>Apariencia</h2>
+        <p>El tema se guarda en este dispositivo.</p>
+      </div>
+      <app-icon [name]="theme.preference() === 'auto' ? 'monitor' : theme.preference() === 'dark' ? 'moon' : 'sun'" [size]="20" />
+    </header>
+    <div class="theme-options" role="radiogroup" aria-label="Tema de la aplicación">
+      @for (option of themeOptions; track option.value) {
+        <button
+          type="button"
+          class="theme-option"
+          [class.theme-option--active]="theme.preference() === option.value"
+          role="radio"
+          [attr.aria-checked]="theme.preference() === option.value"
+          (click)="setTheme(option.value)"
+        >
+          <span class="theme-swatch" [class.theme-swatch--dark]="option.value === 'dark'">
+            <app-icon [name]="option.icon" [size]="18" />
+          </span>
+          {{ option.label }}
+        </button>
+      }
+    </div>
+  </section>
+
+  <section class="settings-card">
+    <header class="settings-head">
+      <div>
+        <h2>Notificaciones</h2>
+        <p>Avisos push nativos, sin Firebase ni terceros.</p>
+      </div>
+      <app-icon name="bell" [size]="20" />
+    </header>
+
+    <div class="status-row">
+      <span
+        class="status-pill"
+        [class.status-pill--on]="push.state() === 'subscribed'"
+        [class.status-pill--off]="push.state() === 'denied' || push.state() === 'unsupported'"
+      >
+        <span class="status-dot"></span>
+        {{ pushLabel() }}
+      </span>
+    </div>
+
+    @if (push.state() === 'unsupported') {
+      <p class="settings-note">
+        En iPhone, instala primero Tandem en la pantalla de inicio y abre la app desde ahí. Las
+        notificaciones web solo funcionan en modo app instalada (iOS 16.4 o superior) y sobre HTTPS.
+      </p>
+    }
+    @if (push.state() === 'denied') {
+      <p class="settings-note">
+        Has bloqueado las notificaciones. Actívalas desde los ajustes del navegador o del sistema
+        para este sitio y vuelve a intentarlo.
+      </p>
+    }
+
+    <div class="settings-actions">
+      @if (canEnablePush()) {
+        <button class="btn btn--primary" type="button" [disabled]="pushBusy()" (click)="enablePush()">
+          <app-icon name="bell" [size]="17" />
+          Activar notificaciones
+        </button>
+      }
+      @if (push.state() === 'subscribed') {
+        <button class="btn btn--secondary" type="button" [disabled]="pushBusy()" (click)="testPush()">
+          <app-icon name="bell" [size]="17" />
+          Probar
+        </button>
+        <button class="btn btn--ghost" type="button" [disabled]="pushBusy()" (click)="disablePush()">
+          Desactivar en este dispositivo
+        </button>
+      }
+    </div>
+
+    @if (install.canInstall()) {
+      <div class="install-box">
+        <div>
+          <strong>Instala Tandem en este dispositivo</strong>
+          <p>Se abre a pantalla completa y las notificaciones funcionan mejor.</p>
+        </div>
+        <button class="btn btn--secondary btn--sm" type="button" (click)="installApp()">
+          <app-icon name="download" [size]="15" />
+          Instalar
+        </button>
+      </div>
+    } @else if (install.isIos && !install.installed()) {
+      <div class="install-box">
+        <div>
+          <strong>Para instalar en iPhone</strong>
+          <p>Abre esta página en Safari, toca Compartir y elige “Añadir a pantalla de inicio”.</p>
+        </div>
+        <app-icon name="share" [size]="20" />
+      </div>
+    } @else if (install.installed()) {
+      <p class="settings-note settings-note--ok">
+        <app-icon name="check-circle" [size]="16" /> Tandem está instalada como app.
+      </p>
+    }
+  </section>
+
+  <section class="settings-card">
+    <header class="settings-head">
+      <div>
+        <h2>Cuenta</h2>
+        <p>Sesión y seguridad de este dispositivo.</p>
+      </div>
+      <app-icon name="lock" [size]="20" />
+    </header>
+    <div class="account-row">
+      <div>
+        <span class="label">Usuario</span>
+        <p class="account-value">&#64;{{ auth.user()?.username }}</p>
+      </div>
+      <button class="btn btn--danger-ghost" type="button" (click)="logout()">
+        <app-icon name="log-out" [size]="17" />
+        Cerrar sesión
+      </button>
+    </div>
+    <p class="settings-note">
+      Tandem guarda la sesión con un refresh token de larga duración para que no tengas que entrar
+      cada vez. Al cerrar sesión se elimina de este dispositivo.
+    </p>
+
+    <form class="password-form" [formGroup]="passwordForm" (ngSubmit)="changePassword()">
+      <h3>Cambiar contraseña</h3>
+      <div class="password-grid">
+        <label class="field">
+          <span class="label">Contraseña actual</span>
+          <input
+            class="input"
+            type="password"
+            formControlName="current_password"
+            autocomplete="current-password"
+          />
+        </label>
+        <label class="field">
+          <span class="label">Nueva contraseña</span>
+          <input
+            class="input"
+            type="password"
+            formControlName="new_password"
+            autocomplete="new-password"
+          />
+          @if (
+            passwordForm.controls.new_password.touched &&
+            passwordForm.controls.new_password.invalid
+          ) {
+            <span class="field-error">Mínimo 8 caracteres.</span>
+          }
+        </label>
+        <label class="field">
+          <span class="label">Repetir nueva contraseña</span>
+          <input
+            class="input"
+            type="password"
+            formControlName="confirm_password"
+            autocomplete="new-password"
+          />
+        </label>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn--secondary" type="submit" [disabled]="savingPassword()">
+          @if (savingPassword()) {
+            <app-icon name="loader" [size]="16" />
+            Cambiando…
+          } @else {
+            Cambiar contraseña
+          }
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <footer class="settings-footer">
+    <span>Tandem · Hecho para dos</span>
+    <span>v1.0.0</span>
+  </footer>
+</div>

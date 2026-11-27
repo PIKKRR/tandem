@@ -1,0 +1,132 @@
+<div class="auth-shell auth-shell--register">
+  <aside class="auth-art" aria-hidden="true">
+    <div class="art-glow art-glow--blue"></div>
+    <div class="art-glow art-glow--rose"></div>
+    <div class="art-content">
+      <app-logo />
+      <p class="art-eyebrow">Un espacio para dos</p>
+      <h1>La misma agenda. Dos miradas.</h1>
+      <p class="art-copy">
+        Cuando uno completa una cita o pospone un aviso, el otro lo ve al instante. Sin grupos,
+        sin ruido y sin perder detalle.
+      </p>
+      <div class="art-feature-list">
+        <div class="art-feature"><app-icon name="users" [size]="19" /><span>Estados individuales dentro de cada evento</span></div>
+        <div class="art-feature"><app-icon name="bell" [size]="19" /><span>Avisos push en vuestros móviles</span></div>
+        <div class="art-feature"><app-icon name="refresh" [size]="19" /><span>Cambios sincronizados al momento</span></div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="auth-panel">
+    <div class="auth-card">
+      <div class="auth-mobile-brand">
+        <app-logo />
+      </div>
+      <p class="eyebrow">Invitación</p>
+      <h2>Unirme a Tandem</h2>
+      <p class="auth-subtitle">
+        Pide el código de 8 caracteres a la persona que ya tiene el espacio.
+      </p>
+
+      <form class="auth-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <label class="field">
+          <span class="label">Código de invitación</span>
+          <input
+            class="input input--code"
+            type="text"
+            formControlName="invite_code"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            placeholder="ABC12345"
+            maxlength="12"
+          />
+          @if (form.controls.invite_code.touched && form.controls.invite_code.invalid) {
+            <span class="field-error">Introduce el código que te han pasado.</span>
+          }
+        </label>
+
+        <label class="field">
+          <span class="label">Tu nombre</span>
+          <input
+            class="input"
+            type="text"
+            formControlName="display_name"
+            autocomplete="name"
+            placeholder="Cómo quieres aparecer"
+          />
+          @if (form.controls.display_name.touched && form.controls.display_name.invalid) {
+            <span class="field-error">Escribe tu nombre.</span>
+          }
+        </label>
+
+        <label class="field">
+          <span class="label">Usuario</span>
+          <input
+            class="input"
+            type="text"
+            formControlName="username"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="tu_usuario"
+          />
+          @if (form.controls.username.touched && form.controls.username.invalid) {
+            <span class="field-error">Solo letras, números, guiones o guiones bajos.</span>
+          }
+        </label>
+
+        <label class="field">
+          <span class="label">Contraseña</span>
+          <span class="password-wrap">
+            <input
+              class="input"
+              [type]="showPassword() ? 'text' : 'password'"
+              formControlName="password"
+              autocomplete="new-password"
+              placeholder="Mínimo 8 caracteres"
+            />
+            <button
+              type="button"
+              class="password-toggle"
+              [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              (click)="showPassword.set(!showPassword())"
+            >
+              <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" [size]="18" />
+            </button>
+          </span>
+          @if (form.controls.password.touched && form.controls.password.invalid) {
+            <span class="field-error">Usa al menos 8 caracteres.</span>
+          }
+        </label>
+
+        <label class="check-row">
+          <input type="checkbox" formControlName="remember" />
+          <span>
+            <strong>Recordarme en este dispositivo</strong>
+            <small>Podrás entrar sin escribir la contraseña.</small>
+          </span>
+        </label>
+
+        @if (error()) {
+          <p class="form-error" role="alert">
+            <app-icon name="alert" [size]="16" />
+            {{ error() }}
+          </p>
+        }
+
+        <button class="btn btn--primary btn--block" type="submit" [disabled]="loading()">
+          @if (loading()) {
+            <app-icon name="loader" [size]="18" />
+            Creando cuenta…
+          } @else {
+            Unirme
+          }
+        </button>
+      </form>
+
+      <p class="auth-switch">¿Ya tienes cuenta? <a routerLink="/login">Entrar</a></p>
+    </div>
+  </main>
+</div>

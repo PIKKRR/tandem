@@ -1,0 +1,190 @@
+<div class="page calendar-page">
+  <header class="page-head">
+    <div>
+      <p class="eyebrow">Vista general</p>
+      <h1>Calendario</h1>
+      <p class="page-subtitle">Toca un día para ver el detalle y añadir planes.</p>
+    </div>
+    <div class="page-actions">
+      <a
+        class="btn btn--primary"
+        [routerLink]="['/events/new']"
+        [queryParams]="{ date: selectedDate() }"
+      >
+        <app-icon name="plus" [size]="18" />
+        Nuevo evento
+      </a>
+    </div>
+  </header>
+
+  <div class="calendar-toolbar">
+    <div class="calendar-nav">
+      <button class="icon-btn" type="button" aria-label="Periodo anterior" (click)="shift(-1)">
+        <app-icon name="chevron-left" [size]="20" />
+      </button>
+      <button class="today-btn" type="button" (click)="goToday()">Hoy</button>
+      <button class="icon-btn" type="button" aria-label="Periodo siguiente" (click)="shift(1)">
+        <app-icon name="chevron-right" [size]="20" />
+      </button>
+      <h2>{{ title() }}</h2>
+    </div>
+    <div class="segmented" role="tablist" aria-label="Vista del calendario">
+      @for (item of views; track item.value) {
+        <button
+          type="button"
+          class="segment"
+          role="tab"
+          [class.segment--active]="view() === item.value"
+          [attr.aria-selected]="view() === item.value"
+          (click)="setView(item.value)"
+        >
+          {{ item.label }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (error()) {
+    <div class="error-banner" role="alert">
+      <app-icon name="wifi-off" [size]="17" />
+      {{ error() }}
+      <button class="btn btn--ghost btn--sm" type="button" (click)="load()">Reintentar</button>
+    </div>
+  }
+
+  @if (view() === 'month') {
+    <div class="month-layout">
+      <section class="month-card" [attr.aria-busy]="loading()">
+        <div class="weekday-row" aria-hidden="true">
+          @for (day of ['L', 'M', 'X', 'J', 'V', 'S', 'D']; track day) {
+            <span>{{ day }}</span>
+          }
+        </div>
+        <div class="month-grid">
+          @for (day of monthDays(); track day.key) {
+            <button
+              type="button"
+              class="day-cell"
+              [class.day-cell--outside]="!day.inMonth"
+              [class.day-cell--today]="day.today"
+              [class.day-cell--selected]="day.selected"
+              [attr.data-date]="day.key"
+              [attr.aria-label]="dayNumber(day.date) + ' ' + weekday(day.date)"
+              [attr.aria-pressed]="day.selected"
+              (click)="selectDay(day.date)"
+            >
+              <span class="day-number">{{ dayNumber(day.date) }}</span>
+              @if (day.count > 0) {
+                <span class="day-events">
+                  @for (type of day.types.slice(0, 3); track type) {
+                    <span class="day-dot" [style.background]="dotColor(type)"></span>
+                  }
+                  @if (day.count > 3) {
+                    <span class="day-more">+{{ day.count - 3 }}</span>
+                  }
+                </span>
+              }
+            </button>
+          }
+        </div>
+      </section>
+
+      <aside class="day-panel" aria-live="polite">
+        <header class="panel-head">
+          <div>
+            <p class="eyebrow">{{ selectedTitle() }}</p>
+            <h2>{{ selectedSubtitle() }}</h2>
+          </div>
+          <button class="btn btn--ghost btn--sm" type="button" (click)="openDay(selected())">
+            Ver día
+          </button>
+        </header>
+
+        @if (selectedOccurrences().length === 0) {
+          <div class="panel-empty">
+            <app-icon name="calendar" [size]="26" />
+            <p>No hay nada este día.</p>
+            <a
+              class="btn btn--secondary btn--sm"
+              [routerLink]="['/events/new']"
+              [queryParams]="{ date: selectedDate() }"
+            >
+              <app-icon name="plus" [size]="15" />
+              Añadir algo
+            </a>
+          </div>
+        } @else {
+          <div class="panel-list">
+            @for (occurrence of selectedOccurrences(); track occurrence.id) {
+              <app-occurrence-card [occurrence]="occurrence" />
+            }
+          </div>
+        }
+      </aside>
+    </div>
+  } @else if (view() === 'week') {
+    <section class="week-card" [attr.aria-busy]="loading()">
+      <div class="week-grid">
+        @for (day of weekDays(); track day.toISOString()) {
+          <div class="week-col" [class.week-col--today]="isToday(day)">
+            <button class="week-head" type="button" (click)="openDay(day)">
+              <span>{{ weekday(day) }}</span>
+              <strong>{{ dayNumber(day) }}</strong>
+              @if (occurrencesForDay(day).length > 0) {
+                <span class="week-count">{{ occurrencesForDay(day).length }}</span>
+              }
+            </button>
+            <div class="week-events">
+              @for (occurrence of occurrencesForDay(day); track occurrence.id) {
+                <app-occurrence-card [occurrence]="occurrence" [compact]="true" />
+              } @empty {
+                <span class="week-empty">—</span>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+  } @else {
+    <section class="day-view" [attr.aria-busy]="loading()">
+      <header class="day-view-head">
+        <div>
+          <p class="eyebrow">{{ selectedTitle() }}</p>
+          <h2>{{ selectedSubtitle() }}</h2>
+        </div>
+        <a
+          class="btn btn--secondary btn--sm"
+          [routerLink]="['/events/new']"
+          [queryParams]="{ date: selectedDate() }"
+        >
+          <app-icon name="plus" [size]="15" />
+          Añadir
+        </a>
+      </header>
+      @if (selectedOccurrences().length === 0) {
+        <div class="panel-empty">
+          <app-icon name="calendar" [size]="30" />
+          <p>Este día está libre.</p>
+          <a
+            class="btn btn--primary btn--sm"
+            [routerLink]="['/events/new']"
+            [queryParams]="{ date: selectedDate() }"
+            >Crear un evento</a
+          >
+        </div>
+      } @else {
+        <div class="day-timeline">
+          @for (occurrence of selectedOccurrences(); track occurrence.id) {
+            <div class="timeline-row">
+              <span class="timeline-time">{{ time(occurrence.starts_at) }}</span>
+              <div class="timeline-line" aria-hidden="true"></div>
+              <div class="timeline-card">
+                <app-occurrence-card [occurrence]="occurrence" />
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  }
+</div>
