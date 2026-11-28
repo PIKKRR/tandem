@@ -271,6 +271,7 @@ Filtros de agenda: `upcoming`, `snoozed`, `completed`, `all`.
   - hojas modales para posponer y diálogos de confirmación.
 - Diseño con tokens CSS, tipografía Inter variable y respeto a `prefers-reduced-motion`.
 - Service worker propio con Workbox para precache y push.
+- El botón central de la barra móvil es contextual: crea un evento desde agenda/calendario y abre el formulario de movimiento desde gastos.
 
 ## 12. Modo sin conexión
 

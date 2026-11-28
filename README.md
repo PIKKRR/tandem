@@ -34,6 +34,7 @@ PWA instalable, responsive, con modo claro/oscuro, notificaciones Web Push nativ
 - Aviso push al otro miembro cuando uno crea un evento, lo completa o lo pospone, con título y fecha.
 - Calendario mes/semana/día y agenda con filtros.
 - Sobres de gastos compartidos: cuentas con saldo, ingresos/gastos, etiquetas con color, tiempo real y aviso push al añadir un movimiento.
+- Botón central contextual: en Agenda y Calendario crea un evento; en Gastos abre un movimiento sobre la cuenta seleccionada.
 - Avatar propio con recorte cuadrado y fallback a iniciales.
 - Modo sin conexión: caché de la última agenda, cola de cambios y sincronización automática al volver la red, con claves de idempotencia para no duplicar eventos, completados, posposiciones, sobres, movimientos ni etiquetas al reintentar.
 - Instalación como PWA en iOS/Android/escritorio.

@@ -21,6 +21,7 @@ import {
   BudgetTag,
   BudgetTransaction,
 } from '../../core/models';
+import { QuickAddService } from '../../core/quick-add.service';
 import { RefreshService } from '../../core/refresh.service';
 import { ToastService } from '../../core/toast.service';
 import { AvatarComponent } from '../../shared/avatar.component';
@@ -45,6 +46,7 @@ const COLORS = ['#FF9F0A', '#0A84FF', '#BF5AF2', '#30D158', '#FF375F', '#8E8E93'
 export class BudgetPage implements OnInit {
   private budget = inject(BudgetService);
   private refreshService = inject(RefreshService);
+  private quickAdd = inject(QuickAddService);
   private confirm = inject(ConfirmService);
   private toast = inject(ToastService);
   private fb = inject(FormBuilder);
@@ -106,6 +108,17 @@ export class BudgetPage implements OnInit {
       this.refreshService.version();
       if (!this.started) return;
       untracked(() => void this.loadAll(true));
+    });
+    effect(() => {
+      const request = this.quickAdd.budgetTransaction();
+      if (!this.started || request === 0) return;
+      untracked(() => {
+        if (this.selectedId() === null) {
+          this.openAccountModal(null);
+        } else {
+          void this.openTransactionModal(null);
+        }
+      });
     });
   }
 

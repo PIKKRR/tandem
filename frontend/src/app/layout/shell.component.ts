@@ -9,7 +9,15 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import {
+  ActivatedRoute,
+  NavigationEnd,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
+import { filter } from 'rxjs';
 
 import { apiErrorMessage } from '../core/api.util';
 import { AuthService } from '../core/auth.service';
@@ -17,6 +25,7 @@ import { EventService } from '../core/event.service';
 import { Couple, Occurrence } from '../core/models';
 import { OfflineService } from '../core/offline.service';
 import { PushService } from '../core/push.service';
+import { QuickAddService } from '../core/quick-add.service';
 import { RefreshService } from '../core/refresh.service';
 import { RealtimeService } from '../core/realtime.service';
 import { SnoozeService } from '../core/snooze.service';
@@ -194,14 +203,14 @@ import { ToastHostComponent } from '../shared/toast-host.component';
             <app-icon name="calendar" [size]="22" />
             <span>Calendario</span>
           </a>
-          <a
+          <button
             class="bottom-add"
-            [routerLink]="['/events/new']"
-            [queryParams]="quickAddParams()"
-            aria-label="Crear evento"
+            type="button"
+            [attr.aria-label]="isBudget() ? 'Añadir movimiento' : 'Crear evento'"
+            (click)="primaryAdd()"
           >
             <app-icon name="plus" [size]="26" />
-          </a>
+          </button>
           <a
             class="bottom-item"
             routerLink="/gastos"
@@ -509,12 +518,14 @@ import { ToastHostComponent } from '../shared/toast-host.component';
           justify-self: center;
           width: 56px;
           height: 56px;
+          border: 0;
           border-radius: 18px;
           display: grid;
           place-items: center;
           background: var(--accent);
           color: #fff;
           text-decoration: none;
+          cursor: pointer;
           box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 34%, transparent);
           transform: translateY(-12px);
           transition:
@@ -540,6 +551,7 @@ export class ShellComponent implements OnInit {
   private snooze = inject(SnoozeService);
   private toast = inject(ToastService);
   private refreshService = inject(RefreshService);
+  private quickAdd = inject(QuickAddService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private destroyRef = inject(DestroyRef);
@@ -548,6 +560,7 @@ export class ShellComponent implements OnInit {
   readonly offline = inject(OfflineService);
   readonly couple = signal<Couple | null>(null);
   readonly calendarDate = signal<string | null>(null);
+  readonly isBudget = signal(false);
   readonly navItems = [
     { path: '/agenda', label: 'Agenda', icon: 'list', exact: true },
     { path: '/calendar', label: 'Calendario', icon: 'calendar', exact: true },
@@ -567,6 +580,15 @@ export class ShellComponent implements OnInit {
     void this.push.refresh();
     void this.offline.flush();
     void this.loadCouple();
+    this.isBudget.set(this.router.url.split('?')[0] === '/gastos');
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => {
+        this.isBudget.set(this.router.url.split('?')[0] === '/gastos');
+      });
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const path = this.router.url.split('?')[0];
       this.calendarDate.set(path === '/calendar' ? params.get('date') : null);
@@ -581,6 +603,17 @@ export class ShellComponent implements OnInit {
   quickAddParams(): { date?: string } {
     const date = this.calendarDate();
     return date ? { date } : {};
+  }
+
+  primaryAdd(): void {
+    if (this.isBudget()) {
+      this.quickAdd.requestBudgetTransaction();
+      return;
+    }
+    const date = this.calendarDate();
+    void this.router.navigate(['/events/new'], {
+      queryParams: date ? { date } : {},
+    });
   }
 
   ngOnDestroy(): void {
