@@ -37,15 +37,23 @@
 }
 
 .account-strip-wrap {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
   margin: 0 -4px;
 }
 .account-strip {
+  flex: 1;
+  min-width: 0;
   display: flex;
   gap: 10px;
   overflow-x: auto;
   padding: 4px 4px 8px;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  scroll-snap-type: x proximity;
 }
 .account-strip::-webkit-scrollbar {
   display: none;
@@ -69,8 +77,9 @@
     border-color 150ms ease,
     transform 120ms ease,
     box-shadow 150ms ease;
-  touch-action: pan-y;
+  touch-action: manipulation;
   user-select: none;
+  scroll-snap-align: start;
 }
 .account-tab:hover {
   border-color: var(--border-strong);
@@ -119,15 +128,17 @@
   color: var(--danger);
 }
 .account-tab--add {
-  min-width: 94px;
+  min-width: 92px;
+  align-self: stretch;
   justify-content: center;
   color: var(--muted);
   border-style: dashed;
-  background: transparent;
+  background: var(--surface);
   box-shadow: none;
   font-size: 12.5px;
   font-weight: 600;
   gap: 6px;
+  padding: 12px 12px;
 }
 .account-tab--add:hover {
   color: var(--accent);
