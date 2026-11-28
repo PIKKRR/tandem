@@ -172,6 +172,25 @@
   <section class="settings-card">
     <header class="settings-head">
       <div>
+        <h2>Etiquetas de gastos</h2>
+        <p>Nombre y color para clasificar los movimientos de los sobres.</p>
+      </div>
+      <app-icon name="tag" [size]="20" />
+    </header>
+    <p class="settings-note">
+      Las etiquetas son compartidas. Puedes crear, editar o borrar las que no estén en uso.
+    </p>
+    <div class="settings-actions">
+      <a class="btn btn--secondary btn--sm" routerLink="/gastos" [queryParams]="{ tags: 1 }">
+        <app-icon name="tag" [size]="15" />
+        Gestionar etiquetas
+      </a>
+    </div>
+  </section>
+
+  <section class="settings-card">
+    <header class="settings-head">
+      <div>
         <h2>Apariencia</h2>
         <p>El tema se guarda en este dispositivo.</p>
       </div>

@@ -6,6 +6,12 @@ import { apiErrorMessage } from './api.util';
 import { AuthService } from './auth.service';
 import { addDays, recurrenceDescription } from './date.util';
 import {
+  BudgetAccount,
+  BudgetAccountPayload,
+  BudgetTag,
+  BudgetTagPayload,
+  BudgetTransaction,
+  BudgetTransactionPayload,
   Couple,
   EventPayload,
   EventSeries,
@@ -23,7 +29,16 @@ export type MutationKind =
   | 'delete-event'
   | 'complete'
   | 'uncomplete'
-  | 'snooze';
+  | 'snooze'
+  | 'create-budget-account'
+  | 'update-budget-account'
+  | 'delete-budget-account'
+  | 'create-budget-transaction'
+  | 'update-budget-transaction'
+  | 'delete-budget-transaction'
+  | 'create-budget-tag'
+  | 'update-budget-tag'
+  | 'delete-budget-tag';
 
 export interface PendingMutation {
   id: string;
@@ -35,6 +50,9 @@ export interface PendingMutation {
   label: string;
   tempEventId?: number;
   tempOccurrenceId?: number;
+  tempAccountId?: number;
+  tempTransactionId?: number;
+  tempTagId?: number;
 }
 
 interface CacheEntry<T> {
@@ -47,6 +65,9 @@ const CACHE_PREFIX = 'tandem.cache.';
 const OCCURRENCE_PREFIX = 'tandem.cache.occ.';
 const EVENT_OCCURRENCE_PREFIX = 'tandem.cache.eventocc.';
 const EVENT_PREFIX = 'tandem.cache.event.';
+const BUDGET_ACCOUNTS_KEY = 'tandem.cache.budget.accounts';
+const BUDGET_TAGS_KEY = 'tandem.cache.budget.tags';
+const BUDGET_TRANSACTIONS_PREFIX = 'tandem.cache.budget.tx.';
 const MAX_OCCURRENCE_CACHES = 30;
 
 export function isOfflineError(error: unknown): boolean {
@@ -177,6 +198,36 @@ export class OfflineService {
     }
   }
 
+  // ── Caché de gastos ─────────────────────────────────────────
+  getCachedBudgetAccounts(): BudgetAccount[] | null {
+    return this.readCache<BudgetAccount[]>(BUDGET_ACCOUNTS_KEY);
+  }
+
+  cacheBudgetAccounts(accounts: BudgetAccount[]): void {
+    this.writeCache(BUDGET_ACCOUNTS_KEY, accounts);
+  }
+
+  getCachedBudgetTags(): BudgetTag[] | null {
+    return this.readCache<BudgetTag[]>(BUDGET_TAGS_KEY);
+  }
+
+  cacheBudgetTags(tags: BudgetTag[]): void {
+    this.writeCache(BUDGET_TAGS_KEY, tags);
+  }
+
+  getCachedBudgetTransactions(accountId: number): BudgetTransaction[] | null {
+    return this.readCache<BudgetTransaction[]>(
+      `${BUDGET_TRANSACTIONS_PREFIX}${accountId}`,
+    );
+  }
+
+  cacheBudgetTransactions(
+    accountId: number,
+    transactions: BudgetTransaction[],
+  ): void {
+    this.writeCache(`${BUDGET_TRANSACTIONS_PREFIX}${accountId}`, transactions);
+  }
+
   clearAll(): void {
     if (typeof localStorage === 'undefined') return;
     const keys: string[] = [];
@@ -268,25 +319,270 @@ export class OfflineService {
     });
   }
 
+  // ── Cola de gastos ──────────────────────────────────────────
+  queueCreateBudgetAccount(
+    payload: BudgetAccountPayload,
+    clientMutationId?: string,
+  ): BudgetAccount {
+    const id = this.nextTempId();
+    const key = clientMutationId ?? this.mutationId();
+    const now = new Date().toISOString();
+    const account: BudgetAccount = {
+      id,
+      name: payload.name,
+      color: payload.color,
+      balance: '0.00',
+      income_total: '0.00',
+      expense_total: '0.00',
+      transaction_count: 0,
+      created_at: now,
+      updated_at: now,
+    };
+    const accounts = this.getCachedBudgetAccounts() ?? [];
+    this.cacheBudgetAccounts([...accounts, account]);
+    this.enqueue({
+      id: key,
+      kind: 'create-budget-account',
+      method: 'POST',
+      url: '/api/budget/accounts/',
+      body: { ...payload, client_mutation_id: key },
+      createdAt: Date.now(),
+      label: `Crear sobre «${payload.name}»`,
+      tempAccountId: id,
+    });
+    return account;
+  }
+
+  queueUpdateBudgetAccount(id: number, payload: BudgetAccountPayload): void {
+    this.enqueue({
+      id: this.mutationId(),
+      kind: 'update-budget-account',
+      method: 'PATCH',
+      url: `/api/budget/accounts/${id}/`,
+      body: payload,
+      createdAt: Date.now(),
+      label: `Editar sobre «${payload.name}»`,
+    });
+    const accounts = this.getCachedBudgetAccounts();
+    if (!accounts) return;
+    this.cacheBudgetAccounts(
+      accounts.map((account) =>
+        account.id === id
+          ? { ...account, name: payload.name, color: payload.color }
+          : account,
+      ),
+    );
+  }
+
+  queueDeleteBudgetAccount(id: number): void {
+    this.enqueue({
+      id: this.mutationId(),
+      kind: 'delete-budget-account',
+      method: 'DELETE',
+      url: `/api/budget/accounts/${id}/`,
+      createdAt: Date.now(),
+      label: 'Eliminar sobre',
+    });
+    const accounts = this.getCachedBudgetAccounts();
+    if (accounts) {
+      this.cacheBudgetAccounts(accounts.filter((account) => account.id !== id));
+    }
+    this.removeCache(`${BUDGET_TRANSACTIONS_PREFIX}${id}`);
+  }
+
+  queueCreateBudgetTransaction(
+    accountId: number,
+    payload: BudgetTransactionPayload,
+    clientMutationId?: string,
+  ): BudgetTransaction {
+    const id = this.nextTempId();
+    const key = clientMutationId ?? this.mutationId();
+    const now = new Date().toISOString();
+    const tag = this.budgetTagFor(payload.tag_id);
+    const transaction: BudgetTransaction = {
+      id,
+      account_id: accountId,
+      kind: payload.kind,
+      kind_label: payload.kind === 'income' ? 'Ingreso' : 'Gasto',
+      amount: payload.amount,
+      description: payload.description ?? '',
+      tag,
+      occurred_on: payload.occurred_on,
+      created_by: this.auth.user(),
+      created_at: now,
+      updated_at: now,
+    };
+    const list = this.getCachedBudgetTransactions(accountId) ?? [];
+    this.cacheBudgetTransactions(
+      accountId,
+      this.sortBudgetTransactions([transaction, ...list]),
+    );
+    this.recalculateBudgetAccount(accountId);
+    this.enqueue({
+      id: key,
+      kind: 'create-budget-transaction',
+      method: 'POST',
+      url: '/api/budget/transactions/',
+      body: { ...payload, account_id: accountId, client_mutation_id: key },
+      createdAt: Date.now(),
+      label: `Añadir ${payload.kind === 'income' ? 'ingreso' : 'gasto'}`,
+      tempTransactionId: id,
+    });
+    return transaction;
+  }
+
+  queueUpdateBudgetTransaction(
+    id: number,
+    payload: BudgetTransactionPayload,
+  ): void {
+    this.enqueue({
+      id: this.mutationId(),
+      kind: 'update-budget-transaction',
+      method: 'PATCH',
+      url: `/api/budget/transactions/${id}/`,
+      body: payload,
+      createdAt: Date.now(),
+      label: 'Editar movimiento',
+    });
+    const existing = this.findCachedBudgetTransaction(id);
+    if (!existing) return;
+    const updated: BudgetTransaction = {
+      ...existing,
+      account_id: payload.account_id,
+      kind: payload.kind,
+      kind_label: payload.kind === 'income' ? 'Ingreso' : 'Gasto',
+      amount: payload.amount,
+      description: payload.description ?? '',
+      tag: this.budgetTagFor(payload.tag_id),
+      occurred_on: payload.occurred_on,
+      updated_at: new Date().toISOString(),
+    };
+    const list = this.getCachedBudgetTransactions(existing.account_id) ?? [];
+    this.cacheBudgetTransactions(
+      existing.account_id,
+      this.sortBudgetTransactions(
+        list.map((item) => (item.id === id ? updated : item)),
+      ),
+    );
+    this.recalculateBudgetAccount(existing.account_id);
+  }
+
+  queueDeleteBudgetTransaction(id: number): void {
+    this.enqueue({
+      id: this.mutationId(),
+      kind: 'delete-budget-transaction',
+      method: 'DELETE',
+      url: `/api/budget/transactions/${id}/`,
+      createdAt: Date.now(),
+      label: 'Eliminar movimiento',
+    });
+    const existing = this.findCachedBudgetTransaction(id);
+    if (!existing) return;
+    const list = this.getCachedBudgetTransactions(existing.account_id) ?? [];
+    this.cacheBudgetTransactions(
+      existing.account_id,
+      list.filter((item) => item.id !== id),
+    );
+    this.recalculateBudgetAccount(existing.account_id);
+  }
+
+  queueCreateBudgetTag(
+    payload: BudgetTagPayload,
+    clientMutationId?: string,
+  ): BudgetTag {
+    const id = this.nextTempId();
+    const key = clientMutationId ?? this.mutationId();
+    const tag: BudgetTag = { id, name: payload.name, color: payload.color };
+    const tags = this.getCachedBudgetTags() ?? [];
+    this.cacheBudgetTags([...tags, tag]);
+    this.enqueue({
+      id: key,
+      kind: 'create-budget-tag',
+      method: 'POST',
+      url: '/api/budget/tags/',
+      body: { ...payload, client_mutation_id: key },
+      createdAt: Date.now(),
+      label: `Crear etiqueta «${payload.name}»`,
+      tempTagId: id,
+    });
+    return tag;
+  }
+
+  queueUpdateBudgetTag(id: number, payload: BudgetTagPayload): void {
+    this.enqueue({
+      id: this.mutationId(),
+      kind: 'update-budget-tag',
+      method: 'PATCH',
+      url: `/api/budget/tags/${id}/`,
+      body: payload,
+      createdAt: Date.now(),
+      label: `Editar etiqueta «${payload.name}»`,
+    });
+    const tags = this.getCachedBudgetTags();
+    if (!tags) return;
+    this.cacheBudgetTags(
+      tags.map((tag) =>
+        tag.id === id ? { ...tag, name: payload.name, color: payload.color } : tag,
+      ),
+    );
+  }
+
+  queueDeleteBudgetTag(id: number): void {
+    this.enqueue({
+      id: this.mutationId(),
+      kind: 'delete-budget-tag',
+      method: 'DELETE',
+      url: `/api/budget/tags/${id}/`,
+      createdAt: Date.now(),
+      label: 'Eliminar etiqueta',
+    });
+    const tags = this.getCachedBudgetTags();
+    if (tags) {
+      this.cacheBudgetTags(tags.filter((tag) => tag.id !== id));
+    }
+  }
+
   async flush(): Promise<void> {
     if (!this._online() || this._syncing() || this._pending().length === 0) return;
     if (!this.auth.user()) return;
     this._syncing.set(true);
     let synced = 0;
     const errors: string[] = [];
-    for (const mutation of [...this._pending()]) {
+    for (const snapshot of [...this._pending()]) {
+      // La cola puede haberse reescrito al mapear IDs temporales.
+      const mutation = this._pending().find((item) => item.id === snapshot.id);
+      if (!mutation) continue;
       try {
-        await firstValueFrom(
+        const response = await firstValueFrom(
           this.http.request(mutation.method, mutation.url, {
             body: mutation.body,
           }),
         );
+        this.applyBudgetMapping(mutation, response);
         this.removeMutation(mutation.id);
         synced += 1;
       } catch (error) {
-        if (isOfflineError(error) || (error instanceof HttpErrorResponse && error.status === 401)) {
-          if (isOfflineError(error)) this._online.set(false);
+        if (
+          isOfflineError(error) ||
+          (error instanceof HttpErrorResponse &&
+            (error.status === 401 || error.status >= 500))
+        ) {
+          if (
+            isOfflineError(error) ||
+            (error instanceof HttpErrorResponse && error.status >= 500)
+          ) {
+            this._online.set(false);
+          }
           break;
+        }
+        if (
+          error instanceof HttpErrorResponse &&
+          error.status === 404 &&
+          mutation.kind.startsWith('delete-')
+        ) {
+          this.removeMutation(mutation.id);
+          synced += 1;
+          continue;
         }
         this.removeMutation(mutation.id);
         errors.push(apiErrorMessage(error, `No se pudo sincronizar: ${mutation.label}`));
@@ -516,6 +812,114 @@ export class OfflineService {
   }
 
   // ── Internos ────────────────────────────────────────────────
+  private budgetTagFor(id: number): BudgetTag {
+    const tags = this.getCachedBudgetTags() ?? [];
+    return (
+      tags.find((tag) => tag.id === id) ?? {
+        id,
+        name: 'Etiqueta',
+        color: '#8E8E93',
+      }
+    );
+  }
+
+  private sortBudgetTransactions(
+    transactions: BudgetTransaction[],
+  ): BudgetTransaction[] {
+    return [...transactions].sort(
+      (a, b) =>
+        b.occurred_on.localeCompare(a.occurred_on) ||
+        b.created_at.localeCompare(a.created_at),
+    );
+  }
+
+  private findCachedBudgetTransaction(id: number): BudgetTransaction | null {
+    if (typeof localStorage === 'undefined') return null;
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (!key?.startsWith(BUDGET_TRANSACTIONS_PREFIX)) continue;
+      const list = this.readCache<BudgetTransaction[]>(key);
+      if (!Array.isArray(list)) continue;
+      const found = list.find((transaction) => transaction.id === id);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  private recalculateBudgetAccount(accountId: number): void {
+    const accounts = this.getCachedBudgetAccounts();
+    if (!accounts) return;
+    const transactions = this.getCachedBudgetTransactions(accountId) ?? [];
+    const income = transactions
+      .filter((transaction) => transaction.kind === 'income')
+      .reduce((total, transaction) => total + Number(transaction.amount), 0);
+    const expense = transactions
+      .filter((transaction) => transaction.kind === 'expense')
+      .reduce((total, transaction) => total + Number(transaction.amount), 0);
+    this.cacheBudgetAccounts(
+      accounts.map((account) =>
+        account.id === accountId
+          ? {
+              ...account,
+              income_total: income.toFixed(2),
+              expense_total: expense.toFixed(2),
+              balance: (income - expense).toFixed(2),
+              transaction_count: transactions.length,
+            }
+          : account,
+      ),
+    );
+  }
+
+  private applyBudgetMapping(mutation: PendingMutation, response: unknown): void {
+    const created = response as { id?: number } | null;
+    const realId = created?.id;
+    if (!realId) return;
+    if (mutation.kind === 'create-budget-account' && mutation.tempAccountId) {
+      this.remapBudgetId('account', mutation.tempAccountId, realId);
+    } else if (mutation.kind === 'create-budget-tag' && mutation.tempTagId) {
+      this.remapBudgetId('tag', mutation.tempTagId, realId);
+    } else if (
+      mutation.kind === 'create-budget-transaction' &&
+      mutation.tempTransactionId
+    ) {
+      this.remapBudgetId('transaction', mutation.tempTransactionId, realId);
+    }
+  }
+
+  private remapBudgetId(
+    kind: 'account' | 'tag' | 'transaction',
+    tempId: number,
+    realId: number,
+  ): void {
+    const rewriteBody = (body: unknown): unknown => {
+      if (!body || typeof body !== 'object') return body;
+      const copy = { ...(body as Record<string, unknown>) };
+      let changed = false;
+      if (kind === 'account' && copy['account_id'] === tempId) {
+        copy['account_id'] = realId;
+        changed = true;
+      }
+      if (kind === 'tag' && copy['tag_id'] === tempId) {
+        copy['tag_id'] = realId;
+        changed = true;
+      }
+      return changed ? copy : body;
+    };
+
+    this._pending.update((pending) =>
+      pending.map((mutation) => ({
+        ...mutation,
+        url: mutation.url.replace(
+          `/${kind === 'account' ? 'accounts' : kind === 'tag' ? 'tags' : 'transactions'}/${tempId}/`,
+          `/${kind === 'account' ? 'accounts' : kind === 'tag' ? 'tags' : 'transactions'}/${realId}/`,
+        ),
+        body: rewriteBody(mutation.body),
+      })),
+    );
+    this.writeQueue();
+  }
+
   private enqueue(mutation: PendingMutation): void {
     this._pending.update((pending) => [...pending, mutation]);
     this.writeQueue();

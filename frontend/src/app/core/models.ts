@@ -135,6 +135,59 @@ export interface EventPayload {
   reminders?: ReminderRule[];
 }
 
+export type BudgetKind = 'expense' | 'income';
+
+export interface BudgetTag {
+  id: number;
+  name: string;
+  color: string;
+}
+
+export interface BudgetAccount {
+  id: number;
+  name: string;
+  color: string;
+  balance: string;
+  income_total: string;
+  expense_total: string;
+  transaction_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BudgetTransaction {
+  id: number;
+  account_id: number;
+  kind: BudgetKind;
+  kind_label: string;
+  amount: string;
+  description: string;
+  tag: BudgetTag;
+  occurred_on: string;
+  created_by: UserSummary | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BudgetAccountPayload {
+  name: string;
+  color: string;
+}
+
+export interface BudgetTagPayload {
+  name: string;
+  color: string;
+}
+
+export interface BudgetTransactionPayload {
+  account_id: number;
+  kind: BudgetKind;
+  amount: string;
+  description?: string;
+  tag_id: number;
+  occurred_on: string;
+}
+
 export interface AuthResponse {
   access: string;
   refresh: string;
@@ -154,9 +207,17 @@ export interface RegisterPayload extends LoginPayload {
 }
 
 export interface RealtimeEvent {
-  type: 'connected' | 'event.changed' | 'event.deleted' | 'occurrence.changed' | 'couple.changed' | 'pong';
+  type:
+    | 'connected'
+    | 'event.changed'
+    | 'event.deleted'
+    | 'occurrence.changed'
+    | 'couple.changed'
+    | 'budget.changed'
+    | 'pong';
   event_id?: number;
   occurrence_id?: number;
+  account_id?: number | null;
   actor_id?: number;
   updated_at?: string;
 }

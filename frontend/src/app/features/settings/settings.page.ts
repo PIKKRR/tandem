@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { apiErrorMessage } from '../../core/api.util';
 import { AuthService } from '../../core/auth.service';
@@ -19,7 +19,7 @@ import { IconComponent } from '../../shared/icon.component';
 @Component({
   selector: 'app-settings-page',
   standalone: true,
-  imports: [ReactiveFormsModule, IconComponent, AvatarComponent],
+  imports: [ReactiveFormsModule, IconComponent, AvatarComponent, RouterLink],
   templateUrl: './settings.page.html',
   styleUrl: './settings.page.css',
 })

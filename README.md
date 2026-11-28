@@ -1,6 +1,6 @@
 # Tandem
 
-Agenda privada para dos personas: citas, medicación, planes y avisos compartidos. Cada evento tiene el estado de cada uno y solo se completa cuando ambas personas lo marcan.
+Agenda privada para dos personas: citas, medicación, planes y avisos compartidos. Incluye sobres de gastos para repartir el dinero por objetivos. Cada evento tiene el estado de cada uno y solo se completa cuando ambas personas lo marcan.
 
 > **Despliegue:** instancia privada autoalojada en una Raspberry Pi 5, accesible solo por Tailscale.
 
@@ -33,8 +33,9 @@ PWA instalable, responsive, con modo claro/oscuro, notificaciones Web Push nativ
 - Push nativo con claves VAPID propias.
 - Aviso push al otro miembro cuando uno crea un evento, lo completa o lo pospone, con título y fecha.
 - Calendario mes/semana/día y agenda con filtros.
+- Sobres de gastos compartidos: cuentas con saldo, ingresos/gastos, etiquetas con color, tiempo real y aviso push al añadir un movimiento.
 - Avatar propio con recorte cuadrado y fallback a iniciales.
-- Modo sin conexión: caché de la última agenda, cola de cambios y sincronización automática al volver la red, con claves de idempotencia para no duplicar eventos, completados ni posposiciones al reintentar.
+- Modo sin conexión: caché de la última agenda, cola de cambios y sincronización automática al volver la red, con claves de idempotencia para no duplicar eventos, completados, posposiciones, sobres, movimientos ni etiquetas al reintentar.
 - Instalación como PWA en iOS/Android/escritorio.
 
 ## Arquitectura
@@ -181,6 +182,7 @@ systemctl is-enabled docker tailscaled tandem.service
 - La app pide permiso desde **Ajustes → Notificaciones**.
 - Al crear un evento, el otro miembro recibe un push inmediato con el título y la fecha. Se envía en segundo plano para no retrasar el guardado y respeta `push_enabled`.
 - Cuando alguien completa o pospone una tarea compartida, el resto de participantes recibe también un push con la acción y la nueva hora. No se avisa a quien ya la tenía completada ni a uno mismo.
+- Al añadir un ingreso o gasto, el otro miembro recibe un push con la cantidad, la etiqueta y el sobre.
 - En iPhone hay que instalar primero la PWA en la pantalla de inicio y abrirla desde ahí (iOS 16.4+). Safari no permite push en una pestaña normal.
 - El scheduler revisa avisos cada 30 segundos y envía los que correspondan.
 - Posponer crea un aviso nuevo sin modificar la hora original del evento.
@@ -219,7 +221,7 @@ E2E_BASE_URL=https://raspberrypi.tailXXXX.ts.net:8444 E2E_OFFLINE=1 npm run e2e
 
 El test de push abre un navegador con interfaz (`headless: false`) porque Chromium headless deniega el permiso de notificaciones; es la única forma de validar la suscripción real.
 
-Las pruebas cubren login, persistencia de sesión, calendario, selección de fecha, tema, alta de evento, posposición, finalización individual, regla compartida, tiempo real, filtros, edición, borrado, avatar, responsive móvil, push y cola offline.
+Las pruebas cubren login, persistencia de sesión, calendario, selección de fecha, tema, alta de evento, posposición, finalización individual, regla compartida, tiempo real, filtros, edición, borrado, avatar, responsive móvil, sobres de gastos, saldo, etiquetas, push y cola offline.
 
 ## Backups
 
@@ -241,6 +243,7 @@ tandem/
 ├── backend/
 │   ├── accounts/          usuarios, pareja, JWT, push
 │   ├── events/            eventos, ocurrencias, estados, recordatorios
+│   ├── budgets/           sobres, ingresos/gastos y etiquetas
 │   ├── config/            settings, ASGI, URLs, canales
 │   └── Dockerfile
 ├── frontend/

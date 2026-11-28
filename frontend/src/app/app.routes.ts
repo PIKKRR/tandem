@@ -35,6 +35,12 @@ export const routes: Routes = [
           import('./features/calendar/calendar.page').then((m) => m.CalendarPage),
       },
       {
+        path: 'gastos',
+        title: 'Gastos · Tandem',
+        loadComponent: () =>
+          import('./features/budget/budget.page').then((m) => m.BudgetPage),
+      },
+      {
         path: 'events/new',
         title: 'Nuevo evento · Tandem',
         canDeactivate: [unsavedChangesGuard],

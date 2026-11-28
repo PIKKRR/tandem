@@ -1,0 +1,505 @@
+<div class="page budget-page">
+  <header class="page-head">
+    <div>
+      <p class="eyebrow">Dinero compartido</p>
+      <h1>Gastos</h1>
+      <p class="page-subtitle">
+        Sobres para guardar dinero por objetivos. Ingresos menos gastos, siempre a la vista.
+      </p>
+    </div>
+    @if (accounts().length > 0) {
+      <div class="total-pill" [class.total-pill--negative]="totalBalance() < 0">
+        <span>Total</span>
+        <strong>{{ formatMoney(totalBalance()) }}</strong>
+      </div>
+    }
+  </header>
+
+  @if (error()) {
+    <div class="inline-error" role="alert">
+      <app-icon name="alert" [size]="17" />
+      <span>{{ error() }}</span>
+    </div>
+  }
+
+  <div class="account-strip-wrap">
+    <div class="account-strip" role="tablist" aria-label="Cuentas de gastos">
+      @for (account of accounts(); track account.id) {
+        <button
+          type="button"
+          class="account-tab"
+          [class.account-tab--active]="account.id === selectedId()"
+          [style.--account]="account.color"
+          role="tab"
+          [attr.aria-selected]="account.id === selectedId()"
+          (click)="selectAccount(account)"
+          (pointerdown)="onAccountPointerDown($event, account)"
+          (pointerup)="onAccountPointerUp()"
+          (pointercancel)="onAccountPointerUp()"
+          (pointerleave)="onAccountPointerUp()"
+          (contextmenu)="onAccountContextMenu($event, account)"
+          [attr.title]="'Mantén pulsada «' + account.name + '» para editar o borrar'"
+        >
+          <span class="account-dot"></span>
+          <span class="account-copy">
+            <span class="account-name">{{ account.name }}</span>
+            <span class="account-balance" [class.negative]="isNegative(account.balance)">
+              {{ formatMoney(account.balance) }}
+            </span>
+          </span>
+        </button>
+      }
+
+      <button
+        type="button"
+        class="account-tab account-tab--add"
+        aria-label="Nueva cuenta de gastos"
+        (click)="openAccountModal(null)"
+      >
+        <app-icon name="plus" [size]="19" />
+        <span>Nueva</span>
+      </button>
+    </div>
+  </div>
+
+  <p class="gesture-hint">
+    <app-icon name="more" [size]="14" />
+    Mantén pulsada una cuenta o un movimiento para editar. Desliza un movimiento para borrarlo.
+  </p>
+
+  @if (loading()) {
+    <div class="budget-loading">
+      <app-icon name="loader" [size]="22" />
+      Cargando cuentas…
+    </div>
+  } @else if (accounts().length === 0) {
+    <app-empty-state
+      icon="wallet"
+      title="Crea tu primer sobre"
+      message="Un sobre es una cuenta de gastos: por ejemplo Ocio, Gasolina o Vacaciones. Dentro apuntáis ingresos y gastos."
+    >
+      <button class="btn btn--primary" type="button" (click)="openAccountModal(null)">
+        <app-icon name="plus" [size]="17" />
+        Crear cuenta
+      </button>
+    </app-empty-state>
+  } @else if (activeAccount(); as account) {
+    <section class="balance-card" [style.--account]="account.color">
+      <div class="balance-main">
+        <span class="balance-label">Queda en {{ account.name }}</span>
+        <strong class="balance-value" [class.negative]="isNegative(account.balance)">
+          {{ formatMoney(account.balance) }}
+        </strong>
+        <span class="balance-meta">
+          {{ account.transaction_count }}
+          {{ account.transaction_count === 1 ? 'movimiento' : 'movimientos' }}
+        </span>
+      </div>
+      <div class="balance-split">
+        <div class="balance-mini balance-mini--income">
+          <span>Ingresos</span>
+          <strong>+{{ formatMoney(account.income_total) }}</strong>
+        </div>
+        <div class="balance-mini balance-mini--expense">
+          <span>Gastos</span>
+          <strong>−{{ formatMoney(account.expense_total) }}</strong>
+        </div>
+      </div>
+      <div class="balance-actions">
+        <button class="btn btn--primary" type="button" (click)="openTransactionModal(null)">
+          <app-icon name="plus" [size]="17" />
+          Añadir movimiento
+        </button>
+        <button class="btn btn--secondary" type="button" (click)="openTags()">
+          <app-icon name="tag" [size]="16" />
+          Etiquetas
+        </button>
+      </div>
+    </section>
+
+    <section class="movements-card" aria-label="Movimientos de la cuenta">
+      <header class="movements-head">
+        <div>
+          <h2>Movimientos</h2>
+          <p>Los gastos se ven en rojo y los ingresos en verde.</p>
+        </div>
+        @if (transactionsLoading()) {
+          <app-icon name="loader" [size]="18" />
+        }
+      </header>
+
+      @if (transactions().length === 0) {
+        <app-empty-state
+          icon="list"
+          title="Todavía no hay movimientos"
+          message="Añade el primer ingreso o gasto de este sobre."
+        >
+          <button class="btn btn--primary" type="button" (click)="openTransactionModal(null)">
+            <app-icon name="plus" [size]="17" />
+            Añadir movimiento
+          </button>
+        </app-empty-state>
+      } @else {
+        <div class="movement-list">
+          @for (transaction of transactions(); track transaction.id) {
+            <article
+              class="movement"
+              [class.movement--income]="transaction.kind === 'income'"
+              (pointerdown)="onTransactionPointerDown($event, transaction)"
+              (pointermove)="onTransactionPointerMove($event)"
+              (pointerup)="onTransactionPointerUp($event, transaction)"
+              (pointercancel)="onTransactionPointerUp($event, transaction)"
+              (contextmenu)="onTransactionContextMenu($event, transaction)"
+              [attr.title]="'Mantén pulsado para editar o desliza para borrar'"
+            >
+              <span class="movement-icon">
+                <app-icon
+                  [name]="transaction.kind === 'income' ? 'arrow-down-left' : 'arrow-up-right'"
+                  [size]="19"
+                />
+              </span>
+              <div class="movement-copy">
+                <div class="movement-top">
+                  <span class="movement-kind">
+                    {{ transaction.kind === 'income' ? 'Ingreso' : 'Gasto' }}
+                  </span>
+                  <strong
+                    class="movement-amount"
+                    [class.movement-amount--income]="transaction.kind === 'income'"
+                  >
+                    {{ formatSigned(transaction) }}
+                  </strong>
+                </div>
+                @if (transaction.description) {
+                  <p class="movement-description">{{ transaction.description }}</p>
+                }
+                <div class="movement-meta">
+                  <span class="tag-chip" [style.--tag]="transaction.tag.color">
+                    <span class="tag-dot"></span>
+                    {{ transaction.tag.name }}
+                  </span>
+                  <span>{{ formatDate(transaction.occurred_on) }}</span>
+                </div>
+              </div>
+              @if (transaction.created_by; as author) {
+                <app-avatar
+                  class="movement-avatar"
+                  [name]="author.name"
+                  [color]="author.avatar_color"
+                  [src]="author.avatar_url"
+                  [size]="28"
+                />
+              }
+            </article>
+          }
+        </div>
+      }
+    </section>
+  }
+</div>
+
+@if (accountModal(); as modal) {
+  <div class="modal-backdrop" (click)="closeAccountModal()">
+    <section
+      class="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="account-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-head">
+        <div>
+          <p class="eyebrow">{{ modal.account ? 'Editar sobre' : 'Nuevo sobre' }}</p>
+          <h2 id="account-modal-title">
+            {{ modal.account ? modal.account.name : 'Cuenta de gastos' }}
+          </h2>
+        </div>
+        <button class="icon-btn" type="button" aria-label="Cerrar" (click)="closeAccountModal()">
+          <app-icon name="x" [size]="19" />
+        </button>
+      </header>
+
+      <form [formGroup]="accountForm" (ngSubmit)="saveAccount()" class="modal-form">
+        <label class="field">
+          <span class="label">Nombre de la cuenta</span>
+          <input
+            class="input"
+            type="text"
+            formControlName="name"
+            placeholder="Ocio, Gasolina, Vacaciones…"
+            autocomplete="off"
+          />
+          @if (accountForm.controls.name.touched && accountForm.controls.name.invalid) {
+            <span class="field-error">Escribe un nombre.</span>
+          }
+        </label>
+
+        <div class="field">
+          <span class="label">Color</span>
+          <div class="color-row">
+            @for (color of colors; track color) {
+              <button
+                type="button"
+                class="color-dot"
+                [style.background]="color"
+                [class.color-dot--active]="accountForm.controls.color.value === color"
+                [attr.aria-label]="'Elegir color ' + color"
+                (click)="pickAccountColor(color)"
+              ></button>
+            }
+          </div>
+        </div>
+
+        @if (formError()) {
+          <p class="form-error" role="alert">{{ formError() }}</p>
+        }
+
+        <div class="modal-actions">
+          @if (modal.account) {
+            <button
+              class="btn btn--danger-ghost"
+              type="button"
+              (click)="deleteAccount(modal.account)"
+            >
+              <app-icon name="trash" [size]="16" />
+              Eliminar cuenta
+            </button>
+          }
+          <span class="modal-spacer"></span>
+          <button class="btn btn--secondary" type="button" (click)="closeAccountModal()">
+            Cancelar
+          </button>
+          <button class="btn btn--primary" type="submit" [disabled]="saving()">
+            @if (saving()) {
+              <app-icon name="loader" [size]="16" />
+              Guardando…
+            } @else {
+              Guardar
+            }
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (transactionModal(); as modal) {
+  <div class="modal-backdrop" (click)="closeTransactionModal()">
+    <section
+      class="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="transaction-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-head">
+        <div>
+          <p class="eyebrow">{{ modal.transaction ? 'Editar movimiento' : 'Nuevo movimiento' }}</p>
+          <h2 id="transaction-modal-title">
+            {{ modal.transaction ? 'Corrige el movimiento' : 'Añade a ' + (activeAccount()?.name ?? '') }}
+          </h2>
+        </div>
+        <button class="icon-btn" type="button" aria-label="Cerrar" (click)="closeTransactionModal()">
+          <app-icon name="x" [size]="19" />
+        </button>
+      </header>
+
+      <form [formGroup]="transactionForm" (ngSubmit)="saveTransaction()" class="modal-form">
+        <div class="kind-toggle" role="group" aria-label="Tipo de movimiento">
+          <button
+            type="button"
+            class="kind-option kind-option--expense"
+            [class.kind-option--active]="transactionForm.controls.kind.value === 'expense'"
+            (click)="setKind('expense')"
+          >
+            <app-icon name="arrow-up-right" [size]="17" />
+            Gasto
+          </button>
+          <button
+            type="button"
+            class="kind-option kind-option--income"
+            [class.kind-option--active]="transactionForm.controls.kind.value === 'income'"
+            (click)="setKind('income')"
+          >
+            <app-icon name="arrow-down-left" [size]="17" />
+            Ingreso
+          </button>
+        </div>
+
+        <div class="amount-field">
+          <span class="amount-currency">€</span>
+          <input
+            class="amount-input"
+            type="text"
+            inputmode="decimal"
+            formControlName="amount"
+            placeholder="0,00"
+            autocomplete="off"
+          />
+        </div>
+
+        <label class="field">
+          <span class="label">Etiqueta</span>
+          <div class="tag-picker">
+            @for (tag of tags(); track tag.id) {
+              <button
+                type="button"
+                class="tag-option"
+                [class.tag-option--active]="transactionForm.controls.tag_id.value === tag.id"
+                [style.--tag]="tag.color"
+                (click)="selectTag(tag.id)"
+              >
+                <span class="tag-dot"></span>
+                {{ tag.name }}
+              </button>
+            }
+            <button type="button" class="tag-option tag-option--manage" (click)="openTags()">
+              <app-icon name="plus" [size]="14" />
+              Gestionar
+            </button>
+          </div>
+        </label>
+
+        <label class="field">
+          <span class="label">Fecha</span>
+          <input class="input" type="date" formControlName="occurred_on" />
+        </label>
+
+        <label class="field">
+          <span class="label">Descripción <span class="optional">(opcional)</span></span>
+          <textarea
+            class="input textarea"
+            rows="2"
+            formControlName="description"
+            placeholder="Cena, gasolina, regalo…"
+          ></textarea>
+        </label>
+
+        @if (formError()) {
+          <p class="form-error" role="alert">{{ formError() }}</p>
+        }
+
+        <div class="modal-actions">
+          @if (modal.transaction) {
+            <button
+              class="btn btn--danger-ghost"
+              type="button"
+              (click)="deleteTransaction(modal.transaction)"
+            >
+              <app-icon name="trash" [size]="16" />
+              Eliminar
+            </button>
+          }
+          <span class="modal-spacer"></span>
+          <button class="btn btn--secondary" type="button" (click)="closeTransactionModal()">
+            Cancelar
+          </button>
+          <button class="btn btn--primary" type="submit" [disabled]="saving()">
+            @if (saving()) {
+              <app-icon name="loader" [size]="16" />
+              Guardando…
+            } @else {
+              Guardar
+            }
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (tagsOpen()) {
+  <div class="modal-backdrop" (click)="closeTags()">
+    <section
+      class="modal modal--tags"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="tags-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="modal-head">
+        <div>
+          <p class="eyebrow">Configuración</p>
+          <h2 id="tags-modal-title">Etiquetas de gastos</h2>
+          <p class="modal-subtitle">Nombre y color para clasificar cada movimiento.</p>
+        </div>
+        <button class="icon-btn" type="button" aria-label="Cerrar" (click)="closeTags()">
+          <app-icon name="x" [size]="19" />
+        </button>
+      </header>
+
+      <div class="tag-list">
+        @for (tag of tags(); track tag.id) {
+          <div class="tag-row">
+            <span class="tag-chip" [style.--tag]="tag.color">
+              <span class="tag-dot"></span>
+              {{ tag.name }}
+            </span>
+            <span class="tag-row-actions">
+              <button
+                type="button"
+                class="icon-btn icon-btn--sm"
+                aria-label="Editar etiqueta"
+                (click)="editTag(tag)"
+              >
+                <app-icon name="edit" [size]="15" />
+              </button>
+              <button
+                type="button"
+                class="icon-btn icon-btn--sm danger"
+                aria-label="Eliminar etiqueta"
+                (click)="deleteTag(tag)"
+              >
+                <app-icon name="trash" [size]="15" />
+              </button>
+            </span>
+          </div>
+        }
+      </div>
+
+      <form [formGroup]="tagForm" (ngSubmit)="saveTag()" class="tag-form">
+        <p class="label">{{ editingTag() ? 'Editar etiqueta' : 'Nueva etiqueta' }}</p>
+        <div class="tag-form-row">
+          <input
+            class="input"
+            type="text"
+            formControlName="name"
+            placeholder="Nombre de la etiqueta"
+            autocomplete="off"
+          />
+          <div class="color-row color-row--compact">
+            @for (color of colors; track color) {
+              <button
+                type="button"
+                class="color-dot"
+                [style.background]="color"
+                [class.color-dot--active]="tagForm.controls.color.value === color"
+                [attr.aria-label]="'Elegir color ' + color"
+                (click)="pickTagColor(color)"
+              ></button>
+            }
+          </div>
+        </div>
+        @if (formError()) {
+          <p class="form-error" role="alert">{{ formError() }}</p>
+        }
+        <div class="modal-actions">
+          @if (editingTag()) {
+            <button class="btn btn--ghost" type="button" (click)="cancelTagEdit()">
+              Cancelar edición
+            </button>
+          }
+          <span class="modal-spacer"></span>
+          <button class="btn btn--primary" type="submit" [disabled]="saving()">
+            @if (saving()) {
+              <app-icon name="loader" [size]="16" />
+              Guardando…
+            } @else {
+              {{ editingTag() ? 'Guardar etiqueta' : 'Añadir etiqueta' }}
+            }
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}

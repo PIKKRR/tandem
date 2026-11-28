@@ -70,6 +70,14 @@ Extiende `AbstractUser`.
 | `active` | se desactiva con 404/410 |
 | `last_error` | diagnóstico |
 
+### `budgets.BudgetAccount` / `budgets.BudgetTransaction` / `budgets.BudgetTag`
+
+- `BudgetTag`: etiqueta compartida con `name` y `color`, única por pareja.
+- `BudgetAccount`: sobre con nombre y color, único por pareja. El saldo se calcula como suma de ingresos menos gastos.
+- `BudgetTransaction`: movimiento con `kind` (`expense`/`income`), `amount` decimal, `description` opcional, `tag`, `occurred_on` y `created_by`. Los tags con movimientos no se pueden borrar (`PROTECT`).
+- `BudgetAccount`, `BudgetTag` y `BudgetTransaction` guardan un `client_mutation_id` UUID único para deduplicar reintentos de la cola offline.
+- Al crear una pareja se crean etiquetas iniciales: Comida, Transporte, Ocio, Casa, Salud y Otros.
+
 ### `events.Event`
 
 Plantilla de la serie.
@@ -189,6 +197,7 @@ Auditoría de posposiciones: ocurrencia, usuario, nueva hora, minutos.
 - El payload incluye `occurrenceId`, `eventId`, `url` y acciones `snooze`/`complete`.
 - Al crear un evento, el backend avisa al otro miembro en un hilo aparte (título, fecha y lugar) para no retrasar el guardado. El aviso respeta `push_enabled` y no repite el push si la creación se reintenta con la misma clave de idempotencia.
 - Al completar o posponer una tarea compartida, el resto de participantes recibe un push con la acción y, en el caso de posponer, la nueva hora. Los reintentos offline no repiten el aviso.
+- Al añadir un ingreso o gasto, el otro miembro recibe un push con la cantidad, la etiqueta y el sobre; se envía en segundo plano y sin acciones de ocurrencia.
 - `src/sw.js`:
   - precachea la app con Workbox;
   - muestra la notificación;
@@ -207,6 +216,7 @@ Auditoría de posposiciones: ocurrencia, usuario, nueva hora, minutos.
   - `event.deleted`
   - `occurrence.changed`
   - `couple.changed`
+  - `budget.changed` (sobres, movimientos y etiquetas)
 - El frontend reconecta con backoff, refresca el token si recibe cierre 4401 y hace polling de respaldo cada 45 s.
 
 ## 9. Autenticación
@@ -237,6 +247,12 @@ Auditoría de posposiciones: ocurrencia, usuario, nueva hora, minutos.
 | GET | `/api/occurrences/?from=&to=&filter=` | Calendario/agenda |
 | POST | `/api/occurrences/{id}/complete/` | Marcar/desmarcar |
 | POST | `/api/occurrences/{id}/snooze/` | Posponer |
+| GET/POST | `/api/budget/accounts/` | Sobres y saldos |
+| GET/PATCH/DELETE | `/api/budget/accounts/{id}/` | Editar/borrar sobre |
+| GET/POST | `/api/budget/transactions/?account=` | Movimientos de un sobre |
+| GET/PATCH/DELETE | `/api/budget/transactions/{id}/` | Editar/borrar movimiento |
+| GET/POST | `/api/budget/tags/` | Etiquetas compartidas |
+| GET/PATCH/DELETE | `/api/budget/tags/{id}/` | Editar/borrar etiqueta |
 | GET | `/api/auth/push/public-key/` | Clave VAPID |
 | POST | `/api/auth/push/subscribe/` | Alta de dispositivo |
 | POST | `/api/auth/push/unsubscribe/` | Baja |
@@ -270,6 +286,7 @@ Filtros de agenda: `upcoming`, `snoozed`, `completed`, `all`.
 - Completar y desmarcar son idempotentes por estado: si la persona ya está en el estado pedido, el backend responde sin volver a avisar. Posponer lleva también un `client_mutation_id` que se guarda en `SnoozeLog`; un reintento devuelve la ocurrencia sin crear otro aviso, otra entrega ni otro push.
 - `OfflineService` expone `online`, `pendingCount` y `syncing`; la barra de estado del shell y la agenda muestran “Sin conexión” en lugar de “En directo”.
 - Al cerrar sesión se avisa si hay cambios pendientes y se limpian cola y cachés para no mezclar usuarios.
+- Los sobres de gastos también se encolan offline: cuentas, movimientos y etiquetas. Se usan IDs temporales negativos y, al sincronizar, se mapean a los IDs reales antes de enviar las mutaciones dependientes. Las creaciones llevan `client_mutation_id` para que un reintento no duplique el sobre, el movimiento ni la etiqueta.
 
 ## 13. Avatares
 

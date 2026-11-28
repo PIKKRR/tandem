@@ -73,15 +73,18 @@ def notification_payload(
     occurrence_id: int | None = None,
     event_id: int | None = None,
     tag: str | None = None,
+    actions: list[dict] | None = None,
 ) -> dict:
+    if actions is None:
+        actions = [
+            {"action": "snooze", "title": "Posponer"},
+            {"action": "complete", "title": "Completar"},
+        ]
     data = {
         "url": url,
         "occurrenceId": occurrence_id,
         "eventId": event_id,
-        "actions": [
-            {"action": "snooze", "title": "Posponer"},
-            {"action": "complete", "title": "Completar"},
-        ],
+        "actions": actions,
     }
     return {
         "title": title,

@@ -204,6 +204,15 @@ import { ToastHostComponent } from '../shared/toast-host.component';
           </a>
           <a
             class="bottom-item"
+            routerLink="/gastos"
+            routerLinkActive="bottom-item--active"
+            aria-label="Gastos"
+          >
+            <app-icon name="wallet" [size]="22" />
+            <span>Gastos</span>
+          </a>
+          <a
+            class="bottom-item"
             routerLink="/settings"
             routerLinkActive="bottom-item--active"
             aria-label="Ajustes"
@@ -463,7 +472,7 @@ import { ToastHostComponent } from '../shared/toast-host.component';
         }
         .bottom-nav {
           display: grid;
-          grid-template-columns: 1fr 1fr 74px 1fr;
+          grid-template-columns: 1fr 1fr 74px 1fr 1fr;
           align-items: end;
           position: fixed;
           bottom: 0;
@@ -542,6 +551,7 @@ export class ShellComponent implements OnInit {
   readonly navItems = [
     { path: '/agenda', label: 'Agenda', icon: 'list', exact: true },
     { path: '/calendar', label: 'Calendario', icon: 'calendar', exact: true },
+    { path: '/gastos', label: 'Gastos', icon: 'wallet', exact: true },
     { path: '/settings', label: 'Ajustes', icon: 'settings', exact: true },
   ];
 

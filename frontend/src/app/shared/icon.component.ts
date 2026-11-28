@@ -206,6 +206,20 @@ import { Component, input } from '@angular/core';
           <line x1="3" y1="10" x2="21" y2="10" />
           <path d="M12 14v4M10 16h4" />
         }
+        @case ('wallet') {
+          <path d="M20 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5" />
+          <path d="M16 13h.01" />
+        }
+        @case ('tag') {
+          <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z" />
+          <circle cx="7.5" cy="7.5" r="1.2" />
+        }
+        @case ('arrow-up-right') {
+          <path d="M7 17 17 7M7 7h10v10" />
+        }
+        @case ('arrow-down-left') {
+          <path d="M17 7 7 17M17 17H7V7" />
+        }
         @default {
           <circle cx="12" cy="12" r="9" />
         }
