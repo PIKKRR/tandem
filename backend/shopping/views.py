@@ -19,7 +19,6 @@ from shopping.serializers import (
 )
 from shopping.services import (
     list_label,
-    notify_item_checked,
     notify_shopping_list_created,
     notify_shopping_list_deleted,
     notify_shopping_list_edited,
@@ -33,6 +32,14 @@ def emit_shopping_changed(couple_id: int, list_id: int | None = None) -> None:
         couple_id,
         {"type": "shopping.changed", "list_id": list_id},
     )
+
+
+def parse_bool(value) -> bool | None:
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in {"1", "true", "yes", "on", "sí", "si"}
 
 
 def parse_amount(raw) -> Decimal | None:
@@ -229,6 +236,32 @@ class ShoppingListViewSet(viewsets.ModelViewSet):
         amount = parse_amount(request.data.get("total_amount"))
         if amount is not None:
             shopping_list.total_amount = amount
+
+        reflect = parse_bool(request.data.get("reflect_expense"))
+        if reflect is not None:
+            shopping_list.reflect_expense = reflect
+
+        raw_account = request.data.get("budget_account_id")
+        if raw_account is not None:
+            if str(raw_account) in {"", "0", "null", "None"}:
+                shopping_list.budget_account = None
+            else:
+                from budgets.models import BudgetAccount
+
+                account = BudgetAccount.objects.filter(
+                    pk=raw_account, couple=request.user.couple
+                ).first()
+                if not account:
+                    raise ValidationError(
+                        {"budget_account_id": "Cuenta no válida."}
+                    )
+                shopping_list.budget_account = account
+
+        if shopping_list.reflect_expense and not shopping_list.budget_account_id:
+            raise ValidationError(
+                {"budget_account_id": "Elige una cuenta para reflejar el gasto."}
+            )
+
         if request.data.get("remove_ticket") in {"1", "true", "yes"}:
             if shopping_list.ticket:
                 shopping_list.ticket.delete(save=False)
@@ -290,11 +323,6 @@ class ShoppingItemViewSet(viewsets.ModelViewSet):
             item.checked_by = self.request.user
             item.checked_at = timezone.now()
             item.save(update_fields=["checked_by", "checked_at", "updated_at"])
-            transaction.on_commit(
-                lambda: schedule(
-                    notify_item_checked, item.id, self.request.user.id
-                )
-            )
         elif not item.checked and was_checked:
             item.checked_by = None
             item.checked_at = None

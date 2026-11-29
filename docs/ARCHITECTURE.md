@@ -206,7 +206,7 @@ Auditoría de posposiciones: ocurrencia, usuario, nueva hora, minutos.
 - Al crear un evento, el backend avisa al otro miembro en un hilo aparte (título, fecha y lugar) para no retrasar el guardado. El aviso respeta `push_enabled` y no repite el push si la creación se reintenta con la misma clave de idempotencia.
 - Al completar o posponer una tarea compartida, el resto de participantes recibe un push con la acción y, en el caso de posponer, la nueva hora. Los reintentos offline no repiten el aviso.
 - Al añadir un ingreso o gasto, el otro miembro recibe un push con la cantidad, la etiqueta y el sobre; se envía en segundo plano y sin acciones de ocurrencia.
-- En la compra se avisa al crear, editar o borrar una lista (con supermercado y fecha) y cada vez que alguien marca un producto: “Antonio ha cogido Tomates”.
+- En la compra se avisa al crear, editar o borrar una lista (con supermercado y fecha). Marcar productos solo actualiza la lista en tiempo real, sin push individual.
 - `src/sw.js`:
   - precachea la app con Workbox;
   - muestra la notificación;
@@ -267,7 +267,7 @@ Auditoría de posposiciones: ocurrencia, usuario, nueva hora, minutos.
 | GET/POST | `/api/shopping/lists/` | Listas de la compra |
 | GET/PATCH/DELETE | `/api/shopping/lists/{id}/` | Detalle/edición/borrado |
 | POST | `/api/shopping/lists/{id}/close/` | Cerrar compra con importe y ticket |
-| PATCH | `/api/shopping/lists/{id}/purchase/` | Editar importe/foto de una compra cerrada |
+| PATCH | `/api/shopping/lists/{id}/purchase/` | Editar importe, ticket, cuenta o si refleja el gasto |
 | GET/POST | `/api/shopping/items/?list=` | Productos de una lista |
 | GET/PATCH/DELETE | `/api/shopping/items/{id}/` | Editar/marcar/borrar producto |
 | GET | `/api/auth/push/public-key/` | Clave VAPID |

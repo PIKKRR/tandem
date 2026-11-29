@@ -111,6 +111,8 @@ export class ShoppingPage implements OnInit {
 
   readonly purchaseForm = this.fb.nonNullable.group({
     amount: ['', [Validators.required]],
+    reflect_expense: [false],
+    budget_account_id: [0],
   });
 
   private started = false;
@@ -458,6 +460,8 @@ export class ShoppingPage implements OnInit {
   openPurchaseEdit(list: ShoppingList): void {
     this.purchaseForm.reset({
       amount: list.total_amount ? String(list.total_amount).replace('.', ',') : '',
+      reflect_expense: list.reflect_expense,
+      budget_account_id: list.budget_account?.id ?? 0,
     });
     this.ticketFile.set(null);
     this.removeTicket.set(false);
@@ -490,11 +494,14 @@ export class ShoppingPage implements OnInit {
     this.saving.set(true);
     this.formError.set('');
     try {
+      const value = this.purchaseForm.getRawValue();
       await this.shopping.updatePurchase(
         list.id,
         amount.toFixed(2),
         this.ticketFile(),
         this.removeTicket(),
+        value.reflect_expense,
+        value.budget_account_id || 0,
       );
       this.purchaseEdit.set(null);
       this.ticketFile.set(null);

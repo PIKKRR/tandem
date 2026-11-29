@@ -11,6 +11,7 @@ Todas las cambios relevantes de Tandem. Formato basado en Keep a Changelog.
 - Listas con supermercado, fecha e interruptor para reflejar el gasto en una cuenta de gastos.
 - Productos en formato Notion: una línea por producto, checkbox, texto tachado al marcarlo y edición/borrado de cada línea.
 - Cierre de compra con importe y foto opcional del ticket.
+- Al editar una compra cerrada se puede asignar, mover o quitar la cuenta de gastos, mostrando la cuenta actual si ya estaba asociada.
 - Al cerrar una compra con el gasto activado se crea o actualiza automáticamente un gasto en el sobre elegido. Al borrar la compra se borra también ese gasto.
 - Historial de últimas compras ordenado por fecha de cierre, con supermercado, fecha e importe.
 - Gestos en compras cerradas:
@@ -42,6 +43,10 @@ Todas las cambios relevantes de Tandem. Formato basado en Keep a Changelog.
 - Los productos y listas creados offline no se duplican al reintentar.
 - Los borrados offline repetidos se consideran correctos si el servidor ya devolvió 404.
 - Los errores 5xx se conservan en cola en lugar de perder cambios.
+
+### Eliminado
+
+- Notificación push por cada producto marcado en una lista de la compra. Los checks se siguen viendo en tiempo real, pero no generan avisos individuales.
 
 ## [2026-11-28]
 

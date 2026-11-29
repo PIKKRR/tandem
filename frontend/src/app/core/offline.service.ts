@@ -861,12 +861,22 @@ export class OfflineService {
     return closed;
   }
 
-  queueUpdateShoppingPurchase(id: number, amount: string): ShoppingList {
+  queueUpdateShoppingPurchase(
+    id: number,
+    amount: string,
+    reflectExpense?: boolean,
+    budgetAccountId?: number | null,
+  ): ShoppingList {
     const list = this.getCachedShoppingLists()?.find((item) => item.id === id);
     if (!list) throw new Error('Compra no encontrada en la caché.');
     const updated = {
       ...list,
       total_amount: amount,
+      reflect_expense: reflectExpense ?? list.reflect_expense,
+      budget_account:
+        budgetAccountId === undefined
+          ? list.budget_account
+          : this.budgetAccountFor(budgetAccountId),
       updated_at: new Date().toISOString(),
     };
     this.upsertCachedShoppingList(updated);
@@ -875,7 +885,15 @@ export class OfflineService {
       kind: 'update-shopping-purchase',
       method: 'PATCH',
       url: `/api/shopping/lists/${id}/purchase/`,
-      body: { total_amount: amount },
+      body: {
+        total_amount: amount,
+        ...(reflectExpense === undefined
+          ? {}
+          : { reflect_expense: reflectExpense }),
+        ...(budgetAccountId === undefined
+          ? {}
+          : { budget_account_id: budgetAccountId ?? 0 }),
+      },
       createdAt: Date.now(),
       label: 'Editar compra',
     });

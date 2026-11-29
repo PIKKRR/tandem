@@ -485,6 +485,31 @@
           <span class="amount-currency">€</span>
           <input class="amount-input" type="text" inputmode="decimal" formControlName="amount" placeholder="0,00" />
         </div>
+
+        @if (purchase.budget_account) {
+          <p class="hint">Cuenta asociada actualmente: <strong>{{ purchase.budget_account.name }}</strong></p>
+        }
+
+        <label class="switch-row">
+          <span>
+            <strong>Reflejar el gasto en una cuenta</strong>
+            <span class="hint">Si ya estaba asociada, se moverá o se quitará de esa cuenta.</span>
+          </span>
+          <input type="checkbox" formControlName="reflect_expense" />
+        </label>
+
+        @if (purchaseForm.controls.reflect_expense.value) {
+          <label class="field">
+            <span class="label">Cuenta de gastos</span>
+            <select class="select" formControlName="budget_account_id">
+              <option [ngValue]="0">Elige una cuenta</option>
+              @for (account of accounts(); track account.id) {
+                <option [ngValue]="account.id">{{ account.name }} · {{ formatMoney(account.balance) }}</option>
+              }
+            </select>
+          </label>
+        }
+
         <label class="field">
           <span class="label">Cambiar foto del ticket <span class="optional">(opcional)</span></span>
           <input class="input" type="file" accept="image/*" [disabled]="!offline.online()" (change)="selectPurchaseTicket($event)" />

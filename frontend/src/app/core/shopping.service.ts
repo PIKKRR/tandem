@@ -288,15 +288,28 @@ export class ShoppingService {
     amount: string,
     ticket: File | null,
     removeTicket = false,
+    reflectExpense?: boolean,
+    budgetAccountId?: number | null,
   ): Promise<ShoppingList> {
     if (!this.offline.online()) {
-      return this.offline.queueUpdateShoppingPurchase(id, amount);
+      return this.offline.queueUpdateShoppingPurchase(
+        id,
+        amount,
+        reflectExpense,
+        budgetAccountId,
+      );
     }
     try {
       const form = new FormData();
       form.append('total_amount', amount);
       if (ticket) form.append('ticket', ticket);
       if (removeTicket) form.append('remove_ticket', '1');
+      if (reflectExpense !== undefined) {
+        form.append('reflect_expense', reflectExpense ? '1' : '0');
+      }
+      if (budgetAccountId !== undefined) {
+        form.append('budget_account_id', String(budgetAccountId ?? 0));
+      }
       const list = await firstValueFrom(
         this.http.patch<ShoppingList>(`${API}/lists/${id}/purchase/`, form),
       );
@@ -306,7 +319,12 @@ export class ShoppingService {
     } catch (error) {
       if (!this.isRetryable(error)) throw error;
       this.offline.markOffline();
-      return this.offline.queueUpdateShoppingPurchase(id, amount);
+      return this.offline.queueUpdateShoppingPurchase(
+        id,
+        amount,
+        reflectExpense,
+        budgetAccountId,
+      );
     }
   }
 

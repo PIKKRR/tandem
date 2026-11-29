@@ -36,7 +36,7 @@ PWA instalable, responsive, con modo claro/oscuro, notificaciones Web Push nativ
 - Aviso push al otro miembro cuando uno crea un evento, lo completa o lo pospone, con título y fecha.
 - Calendario mes/semana/día y agenda con filtros.
 - Sobres de gastos compartidos: cuentas con saldo, ingresos/gastos, etiquetas con color, tiempo real y aviso push al añadir un movimiento.
-- Listas de la compra compartidas: supermercados con color, productos con checkbox estilo Notion, cierre con importe y ticket, gasto opcional en un sobre, tiempo real y push por lista y por producto.
+- Listas de la compra compartidas: supermercados con color, productos con checkbox estilo Notion, cierre con importe y ticket, gasto opcional en un sobre, tiempo real y avisos push por lista. Las compras cerradas se pueden editar para cambiar importe, ticket o cuenta de gastos.
 - Backup automático cada 6 horas de PostgreSQL, media y `.env`, con retención de 10 días.
 - Botón central contextual: en Agenda y Calendario crea un evento; en Gastos abre un movimiento sobre la cuenta seleccionada.
 - Avatar propio con recorte cuadrado y fallback a iniciales.
@@ -189,7 +189,7 @@ systemctl is-enabled docker tailscaled tandem.service
 - Cuando alguien completa o pospone una tarea compartida, el resto de participantes recibe también un push con la acción y la nueva hora. No se avisa a quien ya la tenía completada ni a uno mismo.
 - Al añadir un ingreso o gasto, el otro miembro recibe un push con la cantidad, la etiqueta y el sobre.
 - Al crear, editar o borrar una lista de la compra se avisa al otro con el supermercado y la fecha.
-- Al marcar un producto, el otro recibe un push del estilo “Antonio ha cogido Tomates”.
+- Marcar productos no genera push individual; los cambios se ven en tiempo real dentro de la lista.
 - En iPhone hay que instalar primero la PWA en la pantalla de inicio y abrirla desde ahí (iOS 16.4+). Safari no permite push en una pestaña normal.
 - El scheduler revisa avisos cada 30 segundos y envía los que correspondan.
 - Posponer crea un aviso nuevo sin modificar la hora original del evento.

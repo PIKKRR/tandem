@@ -141,30 +141,6 @@ def notify_shopping_list_deleted(
     return sum(send_to_user(user, payload) for user in recipients)
 
 
-def notify_item_checked(item_id: int, actor_id: int | None = None) -> int:
-    from accounts.push import send_to_user
-    from shopping.models import ShoppingItem
-
-    try:
-        item = ShoppingItem.objects.select_related(
-            "shopping_list", "shopping_list__couple", "shopping_list__supermarket"
-        ).get(pk=item_id)
-    except ShoppingItem.DoesNotExist:
-        return 0
-    actor = item.shopping_list.couple.members.filter(pk=actor_id).first()
-    who = getattr(actor, "name", None) or getattr(actor, "username", "Alguien")
-    payload = _payload(
-        f"Lista de {item.shopping_list.supermarket.name}",
-        f"{who} ha cogido {item.text}",
-        f"/compra/{item.shopping_list_id}",
-        f"shopping-item-{item.id}",
-    )
-    return sum(
-        send_to_user(user, payload)
-        for user in _recipients(item.shopping_list, actor_id)
-    )
-
-
 def _worker(target, args) -> None:
     close_old_connections()
     try:

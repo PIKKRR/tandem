@@ -10,7 +10,6 @@ from accounts.models import Couple, User
 from budgets.models import BudgetAccount, BudgetTransaction
 from shopping.models import ShoppingItem, ShoppingList, Supermarket
 from shopping.services import (
-    notify_item_checked,
     notify_shopping_list_created,
     notify_shopping_list_edited,
 )
@@ -110,6 +109,45 @@ class ShoppingApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("Marca todos", str(response.data))
 
+    def test_closed_purchase_can_start_or_stop_reflecting_expense(self):
+        created = self._list(
+            reflect_expense=False, budget_account_id=None
+        )
+        list_id = created.data["id"]
+        item = self._item(list_id, "Pan")
+        self._check(item.data["id"])
+        self._close(list_id, "10,00")
+        self.assertIsNone(
+            ShoppingList.objects.get(pk=list_id).budget_transaction_id
+        )
+
+        response = self.client.patch(
+            reverse("shopping-list-update-purchase", args=[list_id]),
+            {
+                "total_amount": "15,75",
+                "reflect_expense": True,
+                "budget_account_id": self.account.id,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        shopping_list = ShoppingList.objects.get(pk=list_id)
+        self.assertTrue(shopping_list.reflect_expense)
+        self.assertIsNotNone(shopping_list.budget_transaction_id)
+        self.assertEqual(
+            shopping_list.budget_transaction.amount, Decimal("15.75")
+        )
+
+        response = self.client.patch(
+            reverse("shopping-list-update-purchase", args=[list_id]),
+            {"reflect_expense": False},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        shopping_list.refresh_from_db()
+        self.assertFalse(shopping_list.reflect_expense)
+        self.assertIsNone(shopping_list.budget_transaction_id)
+
     def test_edit_closed_purchase_updates_expense(self):
         created = self._list()
         list_id = created.data["id"]
@@ -176,18 +214,6 @@ class ShoppingApiTests(APITestCase):
             reverse("supermarket-detail", args=[self.supermarket.id])
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-
-    @patch("accounts.push.send_to_user", return_value=1)
-    def test_item_checked_notifies_partner(self, send_to_user):
-        created = self._list()
-        item = self._item(created.data["id"], "Tomates")
-
-        sent = notify_item_checked(item.data["id"], self.raquel.id)
-
-        self.assertEqual(sent, 1)
-        recipient, payload = send_to_user.call_args.args
-        self.assertEqual(recipient, self.antonio)
-        self.assertIn("Raquel ha cogido Tomates", payload["body"])
 
     @patch("accounts.push.send_to_user", return_value=1)
     def test_list_created_and_edited_notifications(self, send_to_user):
