@@ -238,12 +238,27 @@ export interface ShoppingListPayload {
   shopping_date: string;
   reflect_expense: boolean;
   budget_account_id: number | null;
+  template_id?: number | null;
 }
 
 export interface ShoppingItemPayload {
   shopping_list_id: number;
   text: string;
   position?: number;
+}
+
+export interface ShoppingTemplateItem {
+  id?: number;
+  text: string;
+  position: number;
+}
+
+export interface ShoppingTemplate {
+  id: number;
+  name: string;
+  items: ShoppingTemplateItem[];
+  created_at: string;
+  updated_at: string;
 }
 
 export interface AuthResponse {

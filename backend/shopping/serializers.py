@@ -4,7 +4,13 @@ from rest_framework import serializers
 
 from accounts.serializers import MemberSerializer
 from budgets.models import BudgetAccount
-from shopping.models import ShoppingItem, ShoppingList, Supermarket
+from shopping.models import (
+    ShoppingItem,
+    ShoppingList,
+    ShoppingTemplate,
+    ShoppingTemplateItem,
+    Supermarket,
+)
 
 
 class SupermarketSerializer(serializers.ModelSerializer):
@@ -51,6 +57,63 @@ class SupermarketSerializer(serializers.ModelSerializer):
         return Supermarket.objects.create(
             couple=couple, client_mutation_id=key, **validated_data
         )
+
+
+class ShoppingTemplateItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ShoppingTemplateItem
+        fields = ("id", "text", "position")
+        read_only_fields = ("id",)
+
+
+class ShoppingTemplateSerializer(serializers.ModelSerializer):
+    items = ShoppingTemplateItemSerializer(many=True, required=False)
+
+    class Meta:
+        model = ShoppingTemplate
+        fields = ("id", "name", "items", "created_at", "updated_at")
+        read_only_fields = ("id", "created_at", "updated_at")
+
+    def validate_name(self, value):
+        value = " ".join(value.split()).strip()
+        if not value:
+            raise serializers.ValidationError("Escribe un nombre.")
+        request = self.context["request"]
+        queryset = ShoppingTemplate.objects.filter(
+            couple=request.user.couple, name__iexact=value
+        )
+        if self.instance is not None:
+            queryset = queryset.exclude(pk=self.instance.pk)
+        if queryset.exists():
+            raise serializers.ValidationError("Ya existe una plantilla con ese nombre.")
+        return value
+
+    def create(self, validated_data):
+        items = validated_data.pop("items", [])
+        request = self.context["request"]
+        couple = validated_data.pop("couple", request.user.couple)
+        template = ShoppingTemplate.objects.create(couple=couple, **validated_data)
+        for index, item in enumerate(items):
+            ShoppingTemplateItem.objects.create(
+                template=template,
+                text=item["text"],
+                position=item.get("position", index),
+            )
+        return template
+
+    def update(self, instance, validated_data):
+        items = validated_data.pop("items", None)
+        instance.name = validated_data.get("name", instance.name)
+        instance.save()
+        if items is not None:
+            instance.items.all().delete()
+            for index, item in enumerate(items):
+                ShoppingTemplateItem.objects.create(
+                    template=instance,
+                    text=item["text"],
+                    position=item.get("position", index),
+                )
+        return instance
 
 
 class ShoppingItemSerializer(serializers.ModelSerializer):

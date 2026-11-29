@@ -168,6 +168,51 @@ class ShoppingApiTests(APITestCase):
             shopping_list.budget_transaction.amount, Decimal("15.75")
         )
 
+    def test_template_can_seed_a_new_list(self):
+        template = self.client.post(
+            reverse("shopping-template-list"),
+            {
+                "name": "Compra semanal",
+                "items": [
+                    {"text": "Leche", "position": 0},
+                    {"text": "Pan", "position": 1},
+                    {"text": "Huevos", "position": 2},
+                ],
+            },
+            format="json",
+        )
+        self.assertEqual(template.status_code, status.HTTP_201_CREATED, template.data)
+
+        created = self._list(template_id=template.data["id"])
+
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        items = ShoppingItem.objects.filter(
+            shopping_list_id=created.data["id"]
+        ).order_by("position")
+        self.assertEqual(
+            list(items.values_list("text", flat=True)),
+            ["Leche", "Pan", "Huevos"],
+        )
+
+    def test_closed_purchase_products_can_be_edited(self):
+        created = self._list()
+        list_id = created.data["id"]
+        item = self._item(list_id, "Pan")
+        self._check(item.data["id"])
+        self._close(list_id, "10,00")
+
+        added = self._item(list_id, "Leche", 1)
+        self.assertEqual(added.status_code, status.HTTP_201_CREATED, added.data)
+        response = self.client.patch(
+            reverse("shopping-item-detail", args=[added.data["id"]]),
+            {"text": "Leche entera"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(
+            ShoppingItem.objects.get(pk=added.data["id"]).text, "Leche entera"
+        )
+
     def test_delete_purchase_removes_linked_expense(self):
         created = self._list()
         list_id = created.data["id"]

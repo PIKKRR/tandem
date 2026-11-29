@@ -22,6 +22,7 @@ import {
   ShoppingItemPayload,
   ShoppingList,
   ShoppingListPayload,
+  ShoppingTemplate,
   Supermarket,
   SupermarketPayload,
   typeLabel,
@@ -90,6 +91,7 @@ const BUDGET_TAGS_KEY = 'tandem.cache.budget.tags';
 const BUDGET_TRANSACTIONS_PREFIX = 'tandem.cache.budget.tx.';
 const SHOPPING_SUPERMARKETS_KEY = 'tandem.cache.shopping.supermarkets';
 const SHOPPING_LISTS_KEY = 'tandem.cache.shopping.lists';
+const SHOPPING_TEMPLATES_KEY = 'tandem.cache.shopping.templates';
 const MAX_OCCURRENCE_CACHES = 30;
 
 export function isOfflineError(error: unknown): boolean {
@@ -257,6 +259,14 @@ export class OfflineService {
 
   cacheShoppingSupermarkets(supermarkets: Supermarket[]): void {
     this.writeCache(SHOPPING_SUPERMARKETS_KEY, supermarkets);
+  }
+
+  getCachedShoppingTemplates(): ShoppingTemplate[] | null {
+    return this.readCache<ShoppingTemplate[]>(SHOPPING_TEMPLATES_KEY);
+  }
+
+  cacheShoppingTemplates(templates: ShoppingTemplate[]): void {
+    this.writeCache(SHOPPING_TEMPLATES_KEY, templates);
   }
 
   getCachedShoppingLists(): ShoppingList[] | null {

@@ -7,6 +7,7 @@ import {
   ShoppingItemPayload,
   ShoppingList,
   ShoppingListPayload,
+  ShoppingTemplate,
   Supermarket,
   SupermarketPayload,
 } from './models';
@@ -37,8 +38,61 @@ export class ShoppingService {
     }
   }
 
-  async createSupermarket(payload: SupermarketPayload): Promise<Supermarket> {
+  async listTemplates(): Promise<ShoppingTemplate[]> {
     if (!this.offline.online()) {
+      return this.offline.getCachedShoppingTemplates() ?? [];
+    }
+    try {
+      const templates = await firstValueFrom(
+        this.http.get<ShoppingTemplate[]>(`${API}/templates/`),
+      );
+      this.offline.markOnline();
+      this.offline.cacheShoppingTemplates(templates);
+      return templates;
+    } catch (error) {
+      if (!this.isRetryable(error)) throw error;
+      this.offline.markOffline();
+      return this.offline.getCachedShoppingTemplates() ?? [];
+    }
+  }
+
+  async createTemplate(payload: {
+    name: string;
+    items: { text: string; position: number }[];
+  }): Promise<ShoppingTemplate> {
+    if (!this.offline.online()) {
+      throw new Error('Necesitas conexión para editar plantillas.');
+    }
+    const template = await firstValueFrom(
+      this.http.post<ShoppingTemplate>(`${API}/templates/`, payload),
+    );
+    this.offline.markOnline();
+    return template;
+  }
+
+  async updateTemplate(
+    id: number,
+    payload: { name: string; items: { text: string; position: number }[] },
+  ): Promise<ShoppingTemplate> {
+    if (!this.offline.online()) {
+      throw new Error('Necesitas conexión para editar plantillas.');
+    }
+    const template = await firstValueFrom(
+      this.http.patch<ShoppingTemplate>(`${API}/templates/${id}/`, payload),
+    );
+    this.offline.markOnline();
+    return template;
+  }
+
+  async deleteTemplate(id: number): Promise<void> {
+    if (!this.offline.online()) {
+      throw new Error('Necesitas conexión para editar plantillas.');
+    }
+    await firstValueFrom(this.http.delete<void>(`${API}/templates/${id}/`));
+    this.offline.markOnline();
+  }
+
+  async createSupermarket(payload: SupermarketPayload): Promise<Supermarket> {    if (!this.offline.online()) {
       return this.offline.queueCreateSupermarket(payload);
     }
     const key = this.newMutationId();

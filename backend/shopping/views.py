@@ -11,10 +11,16 @@ from rest_framework.response import Response
 
 from budgets.models import BudgetTransaction
 from events.realtime import broadcast_couple
-from shopping.models import ShoppingItem, ShoppingList, Supermarket
+from shopping.models import (
+    ShoppingItem,
+    ShoppingList,
+    ShoppingTemplate,
+    Supermarket,
+)
 from shopping.serializers import (
     ShoppingItemSerializer,
     ShoppingListSerializer,
+    ShoppingTemplateSerializer,
     SupermarketSerializer,
 )
 from shopping.services import (
@@ -104,6 +110,39 @@ class SupermarketViewSet(viewsets.ModelViewSet):
         )
 
 
+class ShoppingTemplateViewSet(viewsets.ModelViewSet):
+    serializer_class = ShoppingTemplateSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = None
+
+    def get_queryset(self):
+        user = self.request.user
+        if not user.couple_id:
+            return ShoppingTemplate.objects.none()
+        return (
+            ShoppingTemplate.objects.filter(couple=user.couple)
+            .prefetch_related("items")
+            .order_by("name")
+        )
+
+    def perform_create(self, serializer):
+        serializer.save(couple=self.request.user.couple)
+        transaction.on_commit(
+            lambda: emit_shopping_changed(self.request.user.couple_id, None)
+        )
+
+    def perform_update(self, serializer):
+        serializer.save()
+        transaction.on_commit(
+            lambda: emit_shopping_changed(self.request.user.couple_id, None)
+        )
+
+    def perform_destroy(self, instance):
+        couple_id = instance.couple_id
+        instance.delete()
+        transaction.on_commit(lambda: emit_shopping_changed(couple_id, None))
+
+
 class ShoppingListViewSet(viewsets.ModelViewSet):
     serializer_class = ShoppingListSerializer
     permission_classes = [IsAuthenticated]
@@ -134,6 +173,26 @@ class ShoppingListViewSet(viewsets.ModelViewSet):
         shopping_list = serializer.save(couple=self.request.user.couple)
         if getattr(serializer, "replayed", False):
             return shopping_list
+        template_id = self.request.data.get("template_id")
+        if template_id:
+            template = (
+                ShoppingTemplate.objects.filter(
+                    pk=template_id, couple=self.request.user.couple
+                )
+                .prefetch_related("items")
+                .first()
+            )
+            if template:
+                ShoppingItem.objects.bulk_create(
+                    [
+                        ShoppingItem(
+                            shopping_list=shopping_list,
+                            text=item.text,
+                            position=item.position,
+                        )
+                        for item in template.items.all()
+                    ]
+                )
         transaction.on_commit(
             lambda: emit_shopping_changed(
                 self.request.user.couple_id, shopping_list.id

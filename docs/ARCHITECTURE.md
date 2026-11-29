@@ -78,6 +78,12 @@ Extiende `AbstractUser`.
 - `BudgetAccount`, `BudgetTag` y `BudgetTransaction` guardan un `client_mutation_id` UUID único para deduplicar reintentos de la cola offline.
 - Al crear una pareja se crean etiquetas iniciales: Comida, Transporte, Ocio, Casa, Salud y Otros.
 
+### `shopping.ShoppingTemplate` / `shopping.ShoppingTemplateItem`
+
+- Plantilla compartida con nombre y lista ordenada de productos.
+- Al crear una lista se puede enviar `template_id`; el backend copia los productos de la plantilla a la lista.
+- Las plantillas se cachean para poder consultarlas offline, aunque crearlas/editarlas requiere conexión.
+
 ### `shopping.Supermarket` / `shopping.ShoppingList` / `shopping.ShoppingItem`
 
 - `Supermarket`: supermercado compartido con nombre y color, único por pareja.
@@ -264,6 +270,8 @@ Auditoría de posposiciones: ocurrencia, usuario, nueva hora, minutos.
 | GET/POST | `/api/budget/tags/` | Etiquetas compartidas |
 | GET/PATCH/DELETE | `/api/budget/tags/{id}/` | Editar/borrar etiqueta |
 | GET/POST | `/api/shopping/supermarkets/` | Supermercados |
+| GET/POST | `/api/shopping/templates/` | Plantillas de compra |
+| GET/PATCH/DELETE | `/api/shopping/templates/{id}/` | Editar/borrar plantilla |
 | GET/POST | `/api/shopping/lists/` | Listas de la compra |
 | GET/PATCH/DELETE | `/api/shopping/lists/{id}/` | Detalle/edición/borrado |
 | POST | `/api/shopping/lists/{id}/close/` | Cerrar compra con importe y ticket |

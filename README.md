@@ -36,7 +36,7 @@ PWA instalable, responsive, con modo claro/oscuro, notificaciones Web Push nativ
 - Aviso push al otro miembro cuando uno crea un evento, lo completa o lo pospone, con título y fecha.
 - Calendario mes/semana/día y agenda con filtros.
 - Sobres de gastos compartidos: cuentas con saldo, ingresos/gastos, etiquetas con color, tiempo real y aviso push al añadir un movimiento.
-- Listas de la compra compartidas: supermercados con color, productos con checkbox estilo Notion, cierre con importe y ticket, gasto opcional en un sobre, tiempo real y avisos push por lista. Las compras cerradas se pueden editar para cambiar importe, ticket o cuenta de gastos.
+- Listas de la compra compartidas: supermercados con color, plantillas de productos reutilizables, productos con checkbox estilo Notion, cierre con importe y ticket, gasto opcional en un sobre, tiempo real y avisos push por lista. Las compras cerradas se pueden editar para cambiar importe, ticket, cuenta de gastos o productos.
 - Backup automático cada 6 horas de PostgreSQL, media y `.env`, con retención de 10 días.
 - Botón central contextual: en Agenda y Calendario crea un evento; en Gastos abre un movimiento sobre la cuenta seleccionada.
 - Avatar propio con recorte cuadrado y fallback a iniciales.

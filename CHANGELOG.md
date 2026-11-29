@@ -9,6 +9,8 @@ Todas las cambios relevantes de Tandem. Formato basado en Keep a Changelog.
 - Nueva sección **Compra** con listas de la compra compartidas.
 - Supermercados gestionables con nombre y color, con supermercados iniciales: Mercadona, Carrefour, Lidl, Aldi, Dia, Eroski, Alcampo y Otros.
 - Listas con supermercado, fecha e interruptor para reflejar el gasto en una cuenta de gastos.
+- Plantillas de compra reutilizables con nombre y productos; al crear una lista se puede importar una plantilla o empezar vacía.
+- Edición de productos desde el propio modal de edición, tanto en listas abiertas como en compras cerradas.
 - Productos en formato Notion: una línea por producto, checkbox, texto tachado al marcarlo y edición/borrado de cada línea.
 - Cierre de compra con importe y foto opcional del ticket.
 - Al editar una compra cerrada se puede asignar, mover o quitar la cuenta de gastos, mostrando la cuenta actual si ya estaba asociada.

@@ -116,6 +116,10 @@
         <p class="page-subtitle">Listas compartidas, productos tachados y compras cerradas con su ticket.</p>
       </div>
       <div class="page-actions">
+        <button class="btn btn--secondary" type="button" (click)="openTemplates()">
+          <app-icon name="copy" [size]="16" />
+          Plantillas
+        </button>
         <button class="btn btn--secondary" type="button" (click)="openSupermarkets()">
           <app-icon name="tag" [size]="16" />
           Supermercados
@@ -264,6 +268,18 @@
           <input class="input" type="date" formControlName="shopping_date" />
         </label>
 
+        @if (!modal.list && templates().length > 0) {
+          <label class="field">
+            <span class="label">Importar productos de una plantilla <span class="optional">(opcional)</span></span>
+            <select class="select" formControlName="template_id">
+              <option [ngValue]="0">No importar ninguna</option>
+              @for (template of templates(); track template.id) {
+                <option [ngValue]="template.id">{{ template.name }} · {{ template.items.length }} productos</option>
+              }
+            </select>
+          </label>
+        }
+
         <label class="switch-row">
           <span>
             <strong>Reflejar el gasto en una cuenta</strong>
@@ -284,6 +300,48 @@
           </label>
         }
 
+        @if (editingList(); as editable) {
+          <div class="modal-products">
+            <p class="label">Productos de la lista</p>
+            @for (item of editable.items; track item.id) {
+              <div class="product-row" [class.product-row--done]="item.checked">
+                <button
+                  class="product-check"
+                  type="button"
+                  [attr.aria-label]="item.checked ? 'Desmarcar ' + item.text : 'Marcar ' + item.text"
+                  (click)="toggleItem(item)"
+                >
+                  @if (item.checked) { <app-icon name="check" [size]="15" /> }
+                </button>
+                <input
+                  class="product-input"
+                  type="text"
+                  [value]="item.text"
+                  (blur)="saveItemText(item, $event)"
+                  (keydown.enter)="saveItemText(item, $event); $any($event.target).blur(); $event.preventDefault()"
+                />
+                <button class="product-remove" type="button" (click)="deleteItem(item)" aria-label="Quitar producto">
+                  <app-icon name="x" [size]="15" />
+                </button>
+              </div>
+            }
+            <div class="modal-add">
+              <app-icon name="plus" [size]="16" />
+              <input
+                class="product-input"
+                type="text"
+                placeholder="Añadir producto…"
+                [value]="modalItemText()"
+                (input)="modalItemText.set($any($event.target).value)"
+                (keydown.enter)="addModalItem(editable); $event.preventDefault()"
+              />
+              <button class="btn btn--secondary btn--sm" type="button" (click)="addModalItem(editable)">
+                Añadir
+              </button>
+            </div>
+          </div>
+        }
+
         @if (formError()) {
           <p class="form-error" role="alert">{{ formError() }}</p>
         }
@@ -302,6 +360,7 @@
             }
           }
           <span class="modal-spacer"></span>
+          <button class="btn btn--ghost" type="button" (click)="openTemplates()">Plantillas</button>
           <button class="btn btn--ghost" type="button" (click)="openSupermarkets()">Supermercados</button>
           <button class="btn btn--secondary" type="button" (click)="closeListModal()">Cancelar</button>
           <button class="btn btn--primary" type="submit" [disabled]="saving()">
@@ -373,6 +432,70 @@
           <button class="btn btn--primary" type="submit" [disabled]="saving()">
             @if (saving()) { <app-icon name="loader" [size]="16" /> Guardando… }
             @else { {{ editingSupermarket() ? 'Guardar' : 'Añadir' }} }
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (templateModal()) {
+  <div class="modal-backdrop" (click)="closeTemplates()">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="template-modal-title" (click)="$event.stopPropagation()">
+      <header class="modal-head">
+        <div>
+          <p class="eyebrow">Configuración</p>
+          <h2 id="template-modal-title">Plantillas de compra</h2>
+          <p class="modal-subtitle">Listas de productos reutilizables para no escribir siempre lo mismo.</p>
+        </div>
+        <button class="icon-btn" type="button" aria-label="Cerrar" (click)="closeTemplates()">
+          <app-icon name="x" [size]="19" />
+        </button>
+      </header>
+
+      <div class="tag-list">
+        @for (template of templates(); track template.id) {
+          <div class="tag-row">
+            <span class="template-row-copy">
+              <strong>{{ template.name }}</strong>
+              <span>{{ template.items.length }} {{ template.items.length === 1 ? 'producto' : 'productos' }}</span>
+            </span>
+            <span class="tag-row-actions">
+              <button class="icon-btn icon-btn--sm" type="button" aria-label="Editar plantilla" (click)="editTemplate(template)">
+                <app-icon name="edit" [size]="15" />
+              </button>
+              <button class="icon-btn icon-btn--sm danger" type="button" aria-label="Eliminar plantilla" (click)="deleteTemplate(template)">
+                <app-icon name="trash" [size]="15" />
+              </button>
+            </span>
+          </div>
+        } @empty {
+          <p class="hint">Todavía no hay plantillas. Crea la primera abajo.</p>
+        }
+      </div>
+
+      <form [formGroup]="templateForm" (ngSubmit)="saveTemplate()" class="tag-form">
+        <p class="label">{{ editingTemplate() ? 'Editar plantilla' : 'Nueva plantilla' }}</p>
+        <label class="field">
+          <span class="label">Nombre</span>
+          <input class="input" type="text" formControlName="name" placeholder="Compra semanal, básicos…" autocomplete="off" />
+        </label>
+        <label class="field">
+          <span class="label">Productos <span class="optional">(uno por línea)</span></span>
+          <textarea class="input textarea" rows="7" formControlName="products" placeholder="Leche&#10;Pan&#10;Huevos&#10;Fruta"></textarea>
+        </label>
+        @if (!offline.online()) {
+          <p class="hint">Las plantillas se pueden consultar offline, pero para crearlas o editarlas necesitas conexión.</p>
+        }
+        @if (formError()) { <p class="form-error" role="alert">{{ formError() }}</p> }
+        <div class="modal-actions">
+          @if (editingTemplate()) {
+            <button class="btn btn--ghost" type="button" (click)="cancelTemplateEdit()">Cancelar edición</button>
+          }
+          <span class="modal-spacer"></span>
+          <button class="btn btn--primary" type="submit" [disabled]="saving() || !offline.online()">
+            @if (saving()) { <app-icon name="loader" [size]="16" /> Guardando… }
+            @else { {{ editingTemplate() ? 'Guardar plantilla' : 'Añadir plantilla' }} }
           </button>
         </div>
       </form>
@@ -508,6 +631,48 @@
               }
             </select>
           </label>
+        }
+
+        @if (editingPurchase(); as editable) {
+          <div class="modal-products">
+            <p class="label">Productos de la compra</p>
+            @for (item of editable.items; track item.id) {
+              <div class="product-row" [class.product-row--done]="item.checked">
+                <button
+                  class="product-check"
+                  type="button"
+                  [attr.aria-label]="item.checked ? 'Desmarcar ' + item.text : 'Marcar ' + item.text"
+                  (click)="toggleItem(item)"
+                >
+                  @if (item.checked) { <app-icon name="check" [size]="15" /> }
+                </button>
+                <input
+                  class="product-input"
+                  type="text"
+                  [value]="item.text"
+                  (blur)="saveItemText(item, $event)"
+                  (keydown.enter)="saveItemText(item, $event); $any($event.target).blur(); $event.preventDefault()"
+                />
+                <button class="product-remove" type="button" (click)="deleteItem(item)" aria-label="Quitar producto">
+                  <app-icon name="x" [size]="15" />
+                </button>
+              </div>
+            }
+            <div class="modal-add">
+              <app-icon name="plus" [size]="16" />
+              <input
+                class="product-input"
+                type="text"
+                placeholder="Añadir producto…"
+                [value]="modalItemText()"
+                (input)="modalItemText.set($any($event.target).value)"
+                (keydown.enter)="addModalItem(editable); $event.preventDefault()"
+              />
+              <button class="btn btn--secondary btn--sm" type="button" (click)="addModalItem(editable)">
+                Añadir
+              </button>
+            </div>
+          </div>
         }
 
         <label class="field">

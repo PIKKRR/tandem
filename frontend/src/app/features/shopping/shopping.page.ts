@@ -19,6 +19,7 @@ import {
   BudgetAccount,
   ShoppingItem,
   ShoppingList,
+  ShoppingTemplate,
   Supermarket,
 } from '../../core/models';
 import { OfflineService } from '../../core/offline.service';
@@ -57,6 +58,7 @@ export class ShoppingPage implements OnInit {
 
   readonly lists = signal<ShoppingList[]>([]);
   readonly supermarkets = signal<Supermarket[]>([]);
+  readonly templates = signal<ShoppingTemplate[]>([]);
   readonly accounts = signal<BudgetAccount[]>([]);
   readonly loading = signal(true);
   readonly saving = signal(false);
@@ -66,10 +68,13 @@ export class ShoppingPage implements OnInit {
   readonly listModal = signal<{ list: ShoppingList | null } | null>(null);
   readonly supermarketModal = signal(false);
   readonly editingSupermarket = signal<Supermarket | null>(null);
+  readonly templateModal = signal(false);
+  readonly editingTemplate = signal<ShoppingTemplate | null>(null);
   readonly closeModal = signal<ShoppingList | null>(null);
   readonly purchaseDetail = signal<ShoppingList | null>(null);
   readonly purchaseEdit = signal<ShoppingList | null>(null);
   readonly newItemText = signal('');
+  readonly modalItemText = signal('');
   readonly ticketFile = signal<File | null>(null);
   readonly closeFile = signal<File | null>(null);
   readonly removeTicket = signal(false);
@@ -91,6 +96,18 @@ export class ShoppingPage implements OnInit {
   readonly activeList = computed(
     () => this.lists().find((list) => list.id === this.selectedId()) ?? null,
   );
+  readonly editingList = computed(() => {
+    const modal = this.listModal();
+    if (!modal?.list) return null;
+    return (
+      this.lists().find((list) => list.id === modal.list!.id) ?? modal.list
+    );
+  });
+  readonly editingPurchase = computed(() => {
+    const purchase = this.purchaseEdit();
+    if (!purchase) return null;
+    return this.lists().find((list) => list.id === purchase.id) ?? purchase;
+  });
   readonly totalOpen = computed(() => this.openLists().length);
 
   readonly listForm = this.fb.nonNullable.group({
@@ -98,6 +115,12 @@ export class ShoppingPage implements OnInit {
     shopping_date: [this.today, [Validators.required]],
     reflect_expense: [false],
     budget_account_id: [0],
+    template_id: [0],
+  });
+
+  readonly templateForm = this.fb.nonNullable.group({
+    name: ['', [Validators.required, Validators.maxLength(80)]],
+    products: [''],
   });
 
   readonly supermarketForm = this.fb.nonNullable.group({
@@ -151,12 +174,14 @@ export class ShoppingPage implements OnInit {
     if (!silent) this.loading.set(true);
     this.error.set('');
     try {
-      const [supermarkets, lists, accounts] = await Promise.all([
+      const [supermarkets, templates, lists, accounts] = await Promise.all([
         this.shopping.listSupermarkets(),
+        this.shopping.listTemplates(),
         this.shopping.listLists(),
         this.budget.listAccounts(),
       ]);
       this.supermarkets.set(supermarkets);
+      this.templates.set(templates);
       this.lists.set(lists);
       this.accounts.set(accounts);
       if (
@@ -205,7 +230,9 @@ export class ShoppingPage implements OnInit {
       shopping_date: list?.shopping_date ?? this.today,
       reflect_expense: list?.reflect_expense ?? false,
       budget_account_id: list?.budget_account?.id ?? 0,
+      template_id: 0,
     });
+    this.modalItemText.set('');
     this.listModal.set({ list });
   }
 
@@ -221,11 +248,13 @@ export class ShoppingPage implements OnInit {
       return;
     }
     const value = this.listForm.getRawValue();
+    const templateId = value.template_id || null;
     const payload = {
       supermarket_id: value.supermarket_id,
       shopping_date: value.shopping_date,
       reflect_expense: value.reflect_expense,
       budget_account_id: value.budget_account_id || null,
+      template_id: modal.list ? null : templateId,
     };
     this.saving.set(true);
     this.formError.set('');
@@ -234,7 +263,20 @@ export class ShoppingPage implements OnInit {
       if (modal.list) {
         list = await this.shopping.updateList(modal.list.id, payload);
       } else {
-        list = await this.shopping.createList(payload);
+        list = await this.shopping.createList({
+          ...payload,
+          template_id: this.offline.online() ? templateId : null,
+        });
+        if (!this.offline.online() && templateId) {
+          const template = this.templates().find((item) => item.id === templateId);
+          for (const [index, item] of (template?.items ?? []).entries()) {
+            await this.shopping.createItem({
+              shopping_list_id: list.id,
+              text: item.text,
+              position: item.position ?? index,
+            });
+          }
+        }
         this.selectedId.set(list.id);
       }
       this.replaceList(list);
@@ -343,6 +385,100 @@ export class ShoppingPage implements OnInit {
       }
       await this.loadAll(true);
       this.toast.show('Supermercado eliminado', 'success');
+    } catch (error) {
+      this.toast.show(apiErrorMessage(error), 'error');
+    }
+  }
+
+  openTemplates(): void {
+    this.editingTemplate.set(null);
+    this.templateForm.reset({ name: '', products: '' });
+    this.formError.set('');
+    this.templateModal.set(true);
+  }
+
+  closeTemplates(): void {
+    this.templateModal.set(false);
+    this.editingTemplate.set(null);
+    this.formError.set('');
+  }
+
+  editTemplate(template: ShoppingTemplate): void {
+    this.editingTemplate.set(template);
+    this.templateForm.reset({
+      name: template.name,
+      products: template.items.map((item) => item.text).join('\n'),
+    });
+  }
+
+  cancelTemplateEdit(): void {
+    this.editingTemplate.set(null);
+    this.templateForm.reset({ name: '', products: '' });
+  }
+
+  async saveTemplate(): Promise<void> {
+    if (this.templateForm.invalid || this.saving()) {
+      this.templateForm.markAllAsTouched();
+      return;
+    }
+    const value = this.templateForm.getRawValue();
+    const items = value.products
+      .split('\n')
+      .map((line, index) => ({ text: line.trim(), position: index }))
+      .filter((item) => item.text.length > 0);
+    if (items.length === 0) {
+      this.formError.set('Añade al menos un producto a la plantilla.');
+      return;
+    }
+    this.saving.set(true);
+    this.formError.set('');
+    try {
+      const editing = this.editingTemplate();
+      const payload = { name: value.name.trim(), items };
+      if (editing) {
+        await this.shopping.updateTemplate(editing.id, payload);
+      } else {
+        await this.shopping.createTemplate(payload);
+      }
+      this.cancelTemplateEdit();
+      await this.loadAll(true);
+      this.toast.show(editing ? 'Plantilla actualizada' : 'Plantilla creada', 'success');
+    } catch (error) {
+      this.formError.set(apiErrorMessage(error, 'No se pudo guardar la plantilla.'));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  async deleteTemplate(template: ShoppingTemplate): Promise<void> {
+    const confirmed = await this.confirm.ask({
+      title: 'Eliminar plantilla',
+      message: `¿Borrar la plantilla «${template.name}»?`,
+      confirmLabel: 'Eliminar',
+      danger: true,
+    });
+    if (!confirmed) return;
+    try {
+      await this.shopping.deleteTemplate(template.id);
+      if (this.editingTemplate()?.id === template.id) this.cancelTemplateEdit();
+      await this.loadAll(true);
+      this.toast.show('Plantilla eliminada', 'success');
+    } catch (error) {
+      this.toast.show(apiErrorMessage(error), 'error');
+    }
+  }
+
+  async addModalItem(list: ShoppingList): Promise<void> {
+    const text = this.modalItemText().trim();
+    if (!text) return;
+    try {
+      const item = await this.shopping.createItem({
+        shopping_list_id: list.id,
+        text,
+        position: list.items.length,
+      });
+      this.patchItem(item);
+      this.modalItemText.set('');
     } catch (error) {
       this.toast.show(apiErrorMessage(error), 'error');
     }

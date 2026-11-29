@@ -1,11 +1,22 @@
 from django.contrib import admin
 
-from shopping.models import ShoppingItem, ShoppingList, Supermarket
+from shopping.models import (
+    ShoppingItem,
+    ShoppingList,
+    ShoppingTemplate,
+    Supermarket,
+)
 
 
 @admin.register(Supermarket)
 class SupermarketAdmin(admin.ModelAdmin):
     list_display = ("name", "couple", "color")
+
+
+@admin.register(ShoppingTemplate)
+class ShoppingTemplateAdmin(admin.ModelAdmin):
+    list_display = ("name", "couple", "updated_at")
+    search_fields = ("name",)
 
 
 @admin.register(ShoppingList)

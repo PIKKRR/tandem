@@ -137,3 +137,41 @@ class ShoppingItem(models.Model):
 
     def __str__(self) -> str:
         return self.text
+
+
+class ShoppingTemplate(models.Model):
+    couple = models.ForeignKey(
+        "accounts.Couple", on_delete=models.CASCADE, related_name="shopping_templates"
+    )
+    name = models.CharField(max_length=80)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("name",)
+        verbose_name = "plantilla de compra"
+        verbose_name_plural = "plantillas de compra"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["couple", "name"], name="unique_shopping_template_per_couple"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class ShoppingTemplateItem(models.Model):
+    template = models.ForeignKey(
+        ShoppingTemplate, on_delete=models.CASCADE, related_name="items"
+    )
+    text = models.CharField(max_length=200)
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ("position", "id")
+        verbose_name = "producto de plantilla"
+        verbose_name_plural = "productos de plantilla"
+
+    def __str__(self) -> str:
+        return self.text
