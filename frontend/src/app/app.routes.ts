@@ -41,6 +41,12 @@ export const routes: Routes = [
           import('./features/budget/budget.page').then((m) => m.BudgetPage),
       },
       {
+        path: 'compra',
+        title: 'Compra · Tandem',
+        loadComponent: () =>
+          import('./features/shopping/shopping.page').then((m) => m.ShoppingPage),
+      },
+      {
         path: 'events/new',
         title: 'Nuevo evento · Tandem',
         canDeactivate: [unsavedChangesGuard],

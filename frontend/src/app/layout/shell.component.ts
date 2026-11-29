@@ -206,7 +206,13 @@ import { ToastHostComponent } from '../shared/toast-host.component';
           <button
             class="bottom-add"
             type="button"
-            [attr.aria-label]="isBudget() ? 'Añadir movimiento' : 'Crear evento'"
+            [attr.aria-label]="
+              isShopping()
+                ? 'Crear lista de la compra'
+                : isBudget()
+                  ? 'Añadir movimiento'
+                  : 'Crear evento'
+            "
             (click)="primaryAdd()"
           >
             <app-icon name="plus" [size]="26" />
@@ -219,6 +225,15 @@ import { ToastHostComponent } from '../shared/toast-host.component';
           >
             <app-icon name="wallet" [size]="22" />
             <span>Gastos</span>
+          </a>
+          <a
+            class="bottom-item"
+            routerLink="/compra"
+            routerLinkActive="bottom-item--active"
+            aria-label="Compra"
+          >
+            <app-icon name="cart" [size]="22" />
+            <span>Compra</span>
           </a>
           <a
             class="bottom-item"
@@ -481,7 +496,7 @@ import { ToastHostComponent } from '../shared/toast-host.component';
         }
         .bottom-nav {
           display: grid;
-          grid-template-columns: 1fr 1fr 74px 1fr 1fr;
+          grid-template-columns: 1fr 1fr 74px 1fr 1fr 1fr;
           align-items: end;
           position: fixed;
           bottom: 0;
@@ -561,10 +576,12 @@ export class ShellComponent implements OnInit {
   readonly couple = signal<Couple | null>(null);
   readonly calendarDate = signal<string | null>(null);
   readonly isBudget = signal(false);
+  readonly isShopping = signal(false);
   readonly navItems = [
     { path: '/agenda', label: 'Agenda', icon: 'list', exact: true },
     { path: '/calendar', label: 'Calendario', icon: 'calendar', exact: true },
     { path: '/gastos', label: 'Gastos', icon: 'wallet', exact: true },
+    { path: '/compra', label: 'Compra', icon: 'cart', exact: true },
     { path: '/settings', label: 'Ajustes', icon: 'settings', exact: true },
   ];
 
@@ -581,13 +598,16 @@ export class ShellComponent implements OnInit {
     void this.offline.flush();
     void this.loadCouple();
     this.isBudget.set(this.router.url.split('?')[0] === '/gastos');
+    this.isShopping.set(this.router.url.split('?')[0] === '/compra');
     this.router.events
       .pipe(
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(() => {
-        this.isBudget.set(this.router.url.split('?')[0] === '/gastos');
+        const path = this.router.url.split('?')[0];
+        this.isBudget.set(path === '/gastos');
+        this.isShopping.set(path === '/compra');
       });
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const path = this.router.url.split('?')[0];
@@ -606,6 +626,10 @@ export class ShellComponent implements OnInit {
   }
 
   primaryAdd(): void {
+    if (this.isShopping()) {
+      this.quickAdd.requestShoppingList();
+      return;
+    }
     if (this.isBudget()) {
       this.quickAdd.requestBudgetTransaction();
       return;

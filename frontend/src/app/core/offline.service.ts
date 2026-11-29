@@ -18,6 +18,12 @@ import {
   Occurrence,
   OccurrenceQuery,
   ParticipantState,
+  ShoppingItem,
+  ShoppingItemPayload,
+  ShoppingList,
+  ShoppingListPayload,
+  Supermarket,
+  SupermarketPayload,
   typeLabel,
 } from './models';
 import { RefreshService } from './refresh.service';
@@ -38,7 +44,18 @@ export type MutationKind =
   | 'delete-budget-transaction'
   | 'create-budget-tag'
   | 'update-budget-tag'
-  | 'delete-budget-tag';
+  | 'delete-budget-tag'
+  | 'create-supermarket'
+  | 'update-supermarket'
+  | 'delete-supermarket'
+  | 'create-shopping-list'
+  | 'update-shopping-list'
+  | 'delete-shopping-list'
+  | 'create-shopping-item'
+  | 'update-shopping-item'
+  | 'delete-shopping-item'
+  | 'close-shopping-list'
+  | 'update-shopping-purchase';
 
 export interface PendingMutation {
   id: string;
@@ -53,6 +70,9 @@ export interface PendingMutation {
   tempAccountId?: number;
   tempTransactionId?: number;
   tempTagId?: number;
+  tempSupermarketId?: number;
+  tempShoppingListId?: number;
+  tempShoppingItemId?: number;
 }
 
 interface CacheEntry<T> {
@@ -68,6 +88,8 @@ const EVENT_PREFIX = 'tandem.cache.event.';
 const BUDGET_ACCOUNTS_KEY = 'tandem.cache.budget.accounts';
 const BUDGET_TAGS_KEY = 'tandem.cache.budget.tags';
 const BUDGET_TRANSACTIONS_PREFIX = 'tandem.cache.budget.tx.';
+const SHOPPING_SUPERMARKETS_KEY = 'tandem.cache.shopping.supermarkets';
+const SHOPPING_LISTS_KEY = 'tandem.cache.shopping.lists';
 const MAX_OCCURRENCE_CACHES = 30;
 
 export function isOfflineError(error: unknown): boolean {
@@ -226,6 +248,64 @@ export class OfflineService {
     transactions: BudgetTransaction[],
   ): void {
     this.writeCache(`${BUDGET_TRANSACTIONS_PREFIX}${accountId}`, transactions);
+  }
+
+  // ── Caché de compra ─────────────────────────────────────────
+  getCachedShoppingSupermarkets(): Supermarket[] | null {
+    return this.readCache<Supermarket[]>(SHOPPING_SUPERMARKETS_KEY);
+  }
+
+  cacheShoppingSupermarkets(supermarkets: Supermarket[]): void {
+    this.writeCache(SHOPPING_SUPERMARKETS_KEY, supermarkets);
+  }
+
+  getCachedShoppingLists(): ShoppingList[] | null {
+    return this.readCache<ShoppingList[]>(SHOPPING_LISTS_KEY);
+  }
+
+  cacheShoppingLists(lists: ShoppingList[]): void {
+    this.writeCache(SHOPPING_LISTS_KEY, lists);
+  }
+
+  upsertCachedShoppingList(list: ShoppingList): void {
+    const lists = this.getCachedShoppingLists() ?? [];
+    const normalized = this.recalcShoppingList(list);
+    this.cacheShoppingLists(
+      lists.some((item) => item.id === normalized.id)
+        ? lists.map((item) => (item.id === normalized.id ? normalized : item))
+        : [normalized, ...lists],
+    );
+  }
+
+  removeCachedShoppingList(id: number): void {
+    const lists = this.getCachedShoppingLists() ?? [];
+    this.cacheShoppingLists(lists.filter((list) => list.id !== id));
+  }
+
+  upsertShoppingItem(item: ShoppingItem): void {
+    const lists = this.getCachedShoppingLists() ?? [];
+    this.cacheShoppingLists(
+      lists.map((list) => {
+        if (list.id !== item.shopping_list_id) return list;
+        const items = list.items.some((existing) => existing.id === item.id)
+          ? list.items.map((existing) => (existing.id === item.id ? item : existing))
+          : [...list.items, item];
+        return this.recalcShoppingList({ ...list, items });
+      }),
+    );
+  }
+
+  removeCachedShoppingItem(id: number): void {
+    const lists = this.getCachedShoppingLists() ?? [];
+    this.cacheShoppingLists(
+      lists.map((list) => {
+        if (!list.items.some((item) => item.id === id)) return list;
+        return this.recalcShoppingList({
+          ...list,
+          items: list.items.filter((item) => item.id !== id),
+        });
+      }),
+    );
   }
 
   clearAll(): void {
@@ -542,6 +622,266 @@ export class OfflineService {
     }
   }
 
+  // ── Cola de compra ──────────────────────────────────────────
+  queueCreateSupermarket(
+    payload: SupermarketPayload,
+    clientMutationId?: string,
+  ): Supermarket {
+    const id = this.nextTempId();
+    const key = clientMutationId ?? this.mutationId();
+    const supermarket: Supermarket = { id, ...payload };
+    const supermarkets = this.getCachedShoppingSupermarkets() ?? [];
+    this.cacheShoppingSupermarkets([...supermarkets, supermarket]);
+    this.enqueue({
+      id: key,
+      kind: 'create-supermarket',
+      method: 'POST',
+      url: '/api/shopping/supermarkets/',
+      body: { ...payload, client_mutation_id: key },
+      createdAt: Date.now(),
+      label: `Crear supermercado «${payload.name}»`,
+      tempSupermarketId: id,
+    });
+    return supermarket;
+  }
+
+  queueUpdateSupermarket(id: number, payload: SupermarketPayload): void {
+    this.enqueue({
+      id: this.mutationId(),
+      kind: 'update-supermarket',
+      method: 'PATCH',
+      url: `/api/shopping/supermarkets/${id}/`,
+      body: payload,
+      createdAt: Date.now(),
+      label: `Editar supermercado «${payload.name}»`,
+    });
+    const supermarkets = this.getCachedShoppingSupermarkets();
+    if (supermarkets) {
+      this.cacheShoppingSupermarkets(
+        supermarkets.map((item) =>
+          item.id === id ? { ...item, ...payload } : item,
+        ),
+      );
+    }
+  }
+
+  queueDeleteSupermarket(id: number): void {
+    this.enqueue({
+      id: this.mutationId(),
+      kind: 'delete-supermarket',
+      method: 'DELETE',
+      url: `/api/shopping/supermarkets/${id}/`,
+      createdAt: Date.now(),
+      label: 'Eliminar supermercado',
+    });
+    const supermarkets = this.getCachedShoppingSupermarkets();
+    if (supermarkets) {
+      this.cacheShoppingSupermarkets(supermarkets.filter((item) => item.id !== id));
+    }
+  }
+
+  queueCreateShoppingList(
+    payload: ShoppingListPayload,
+    clientMutationId?: string,
+  ): ShoppingList {
+    const id = this.nextTempId();
+    const key = clientMutationId ?? this.mutationId();
+    const now = new Date().toISOString();
+    const list: ShoppingList = {
+      id,
+      supermarket: this.shoppingSupermarketFor(payload.supermarket_id),
+      shopping_date: payload.shopping_date,
+      reflect_expense: payload.reflect_expense,
+      budget_account: this.budgetAccountFor(payload.budget_account_id),
+      status: 'open',
+      total_amount: null,
+      ticket_url: null,
+      closed_at: null,
+      items: [],
+      created_by: this.auth.user(),
+      checked_count: 0,
+      item_count: 0,
+      pending_close: false,
+      created_at: now,
+      updated_at: now,
+      _offline: true,
+    };
+    const lists = this.getCachedShoppingLists() ?? [];
+    this.cacheShoppingLists([list, ...lists]);
+    this.enqueue({
+      id: key,
+      kind: 'create-shopping-list',
+      method: 'POST',
+      url: '/api/shopping/lists/',
+      body: { ...payload, client_mutation_id: key },
+      createdAt: Date.now(),
+      label: 'Crear lista de la compra',
+      tempShoppingListId: id,
+    });
+    return list;
+  }
+
+  queueUpdateShoppingList(id: number, payload: ShoppingListPayload): void {
+    this.enqueue({
+      id: this.mutationId(),
+      kind: 'update-shopping-list',
+      method: 'PATCH',
+      url: `/api/shopping/lists/${id}/`,
+      body: payload,
+      createdAt: Date.now(),
+      label: 'Editar lista de la compra',
+    });
+    const lists = this.getCachedShoppingLists();
+    if (!lists) return;
+    this.cacheShoppingLists(
+      lists.map((list) =>
+        list.id === id
+          ? {
+              ...list,
+              supermarket: this.shoppingSupermarketFor(payload.supermarket_id),
+              shopping_date: payload.shopping_date,
+              reflect_expense: payload.reflect_expense,
+              budget_account: this.budgetAccountFor(payload.budget_account_id),
+              updated_at: new Date().toISOString(),
+            }
+          : list,
+      ),
+    );
+  }
+
+  queueDeleteShoppingList(id: number): void {
+    this.enqueue({
+      id: this.mutationId(),
+      kind: 'delete-shopping-list',
+      method: 'DELETE',
+      url: `/api/shopping/lists/${id}/`,
+      createdAt: Date.now(),
+      label: 'Eliminar lista de la compra',
+    });
+    this.removeCachedShoppingList(id);
+  }
+
+  queueCreateShoppingItem(
+    payload: ShoppingItemPayload,
+    clientMutationId?: string,
+  ): ShoppingItem {
+    const id = this.nextTempId();
+    const key = clientMutationId ?? this.mutationId();
+    const now = new Date().toISOString();
+    const item: ShoppingItem = {
+      id,
+      shopping_list_id: payload.shopping_list_id,
+      text: payload.text,
+      checked: false,
+      checked_by: null,
+      checked_at: null,
+      position: payload.position ?? 0,
+      created_at: now,
+      updated_at: now,
+    };
+    this.upsertShoppingItem(item);
+    this.enqueue({
+      id: key,
+      kind: 'create-shopping-item',
+      method: 'POST',
+      url: '/api/shopping/items/',
+      body: { ...payload, client_mutation_id: key },
+      createdAt: Date.now(),
+      label: `Añadir «${payload.text}»`,
+      tempShoppingItemId: id,
+    });
+    return item;
+  }
+
+  queueUpdateShoppingItem(
+    id: number,
+    payload: { text?: string; checked?: boolean; position?: number },
+  ): ShoppingItem {
+    const existing = this.findCachedShoppingItem(id);
+    if (!existing) {
+      throw new Error('Producto no encontrado en la caché.');
+    }
+    const now = new Date().toISOString();
+    const checked = payload.checked ?? existing.checked;
+    const item: ShoppingItem = {
+      ...existing,
+      text: payload.text ?? existing.text,
+      checked,
+      checked_by: checked ? (existing.checked_by ?? this.auth.user()) : null,
+      checked_at: checked ? (existing.checked_at ?? now) : null,
+      position: payload.position ?? existing.position,
+      updated_at: now,
+    };
+    this.upsertShoppingItem(item);
+    this.enqueue({
+      id: this.mutationId(),
+      kind: 'update-shopping-item',
+      method: 'PATCH',
+      url: `/api/shopping/items/${id}/`,
+      body: payload,
+      createdAt: Date.now(),
+      label: 'Editar producto',
+    });
+    return item;
+  }
+
+  queueDeleteShoppingItem(id: number): void {
+    this.enqueue({
+      id: this.mutationId(),
+      kind: 'delete-shopping-item',
+      method: 'DELETE',
+      url: `/api/shopping/items/${id}/`,
+      createdAt: Date.now(),
+      label: 'Eliminar producto',
+    });
+    this.removeCachedShoppingItem(id);
+  }
+
+  queueCloseShoppingList(id: number, amount: string): ShoppingList {
+    const list = this.getCachedShoppingLists()?.find((item) => item.id === id);
+    if (!list) throw new Error('Lista no encontrada en la caché.');
+    const now = new Date().toISOString();
+    const closed = this.recalcShoppingList({
+      ...list,
+      status: 'closed',
+      total_amount: amount,
+      closed_at: now,
+      updated_at: now,
+    });
+    this.upsertCachedShoppingList(closed);
+    this.enqueue({
+      id: this.mutationId(),
+      kind: 'close-shopping-list',
+      method: 'POST',
+      url: `/api/shopping/lists/${id}/close/`,
+      body: { total_amount: amount },
+      createdAt: Date.now(),
+      label: 'Cerrar compra',
+    });
+    return closed;
+  }
+
+  queueUpdateShoppingPurchase(id: number, amount: string): ShoppingList {
+    const list = this.getCachedShoppingLists()?.find((item) => item.id === id);
+    if (!list) throw new Error('Compra no encontrada en la caché.');
+    const updated = {
+      ...list,
+      total_amount: amount,
+      updated_at: new Date().toISOString(),
+    };
+    this.upsertCachedShoppingList(updated);
+    this.enqueue({
+      id: this.mutationId(),
+      kind: 'update-shopping-purchase',
+      method: 'PATCH',
+      url: `/api/shopping/lists/${id}/purchase/`,
+      body: { total_amount: amount },
+      createdAt: Date.now(),
+      label: 'Editar compra',
+    });
+    return updated;
+  }
+
   async flush(): Promise<void> {
     if (!this._online() || this._syncing() || this._pending().length === 0) return;
     if (!this.auth.user()) return;
@@ -559,6 +899,7 @@ export class OfflineService {
           }),
         );
         this.applyBudgetMapping(mutation, response);
+        this.applyShoppingMapping(mutation, response);
         this.removeMutation(mutation.id);
         synced += 1;
       } catch (error) {
@@ -812,6 +1153,51 @@ export class OfflineService {
   }
 
   // ── Internos ────────────────────────────────────────────────
+  private shoppingSupermarketFor(id: number): Supermarket {
+    const supermarkets = this.getCachedShoppingSupermarkets() ?? [];
+    return (
+      supermarkets.find((supermarket) => supermarket.id === id) ?? {
+        id,
+        name: 'Supermercado',
+        color: '#8E8E93',
+      }
+    );
+  }
+
+  private budgetAccountFor(
+    id: number | null,
+  ): { id: number; name: string; color: string } | null {
+    if (id === null || id === undefined) return null;
+    const account = (this.getCachedBudgetAccounts() ?? []).find(
+      (item) => item.id === id,
+    );
+    return account
+      ? { id: account.id, name: account.name, color: account.color }
+      : { id, name: 'Cuenta', color: '#0A84FF' };
+  }
+
+  private recalcShoppingList(list: ShoppingList): ShoppingList {
+    const items = list.items ?? [];
+    const checked = items.filter((item) => item.checked).length;
+    return {
+      ...list,
+      item_count: items.length,
+      checked_count: checked,
+      pending_close:
+        list.status === 'open' &&
+        items.length > 0 &&
+        checked === items.length,
+    };
+  }
+
+  private findCachedShoppingItem(id: number): ShoppingItem | null {
+    for (const list of this.getCachedShoppingLists() ?? []) {
+      const found = list.items.find((item) => item.id === id);
+      if (found) return found;
+    }
+    return null;
+  }
+
   private budgetTagFor(id: number): BudgetTag {
     const tags = this.getCachedBudgetTags() ?? [];
     return (
@@ -887,6 +1273,65 @@ export class OfflineService {
     }
   }
 
+  private applyShoppingMapping(
+    mutation: PendingMutation,
+    response: unknown,
+  ): void {
+    const created = response as { id?: number } | null;
+    const realId = created?.id;
+    if (!realId) return;
+    if (
+      mutation.kind === 'create-supermarket' &&
+      mutation.tempSupermarketId
+    ) {
+      this.remapShoppingId('supermarket', mutation.tempSupermarketId, realId);
+    } else if (
+      mutation.kind === 'create-shopping-list' &&
+      mutation.tempShoppingListId
+    ) {
+      this.remapShoppingId('list', mutation.tempShoppingListId, realId);
+    } else if (
+      mutation.kind === 'create-shopping-item' &&
+      mutation.tempShoppingItemId
+    ) {
+      this.remapShoppingId('item', mutation.tempShoppingItemId, realId);
+    }
+  }
+
+  private remapShoppingId(
+    kind: 'supermarket' | 'list' | 'item',
+    tempId: number,
+    realId: number,
+  ): void {
+    const resource =
+      kind === 'supermarket' ? 'supermarkets' : kind === 'list' ? 'lists' : 'items';
+    const rewriteBody = (body: unknown): unknown => {
+      if (!body || typeof body !== 'object') return body;
+      const copy = { ...(body as Record<string, unknown>) };
+      let changed = false;
+      if (kind === 'supermarket' && copy['supermarket_id'] === tempId) {
+        copy['supermarket_id'] = realId;
+        changed = true;
+      }
+      if (kind === 'list' && copy['shopping_list_id'] === tempId) {
+        copy['shopping_list_id'] = realId;
+        changed = true;
+      }
+      return changed ? copy : body;
+    };
+    this._pending.update((pending) =>
+      pending.map((mutation) => ({
+        ...mutation,
+        url: mutation.url.replace(
+          `/${resource}/${tempId}/`,
+          `/${resource}/${realId}/`,
+        ),
+        body: rewriteBody(mutation.body),
+      })),
+    );
+    this.writeQueue();
+  }
+
   private remapBudgetId(
     kind: 'account' | 'tag' | 'transaction',
     tempId: number,
@@ -898,6 +1343,10 @@ export class OfflineService {
       let changed = false;
       if (kind === 'account' && copy['account_id'] === tempId) {
         copy['account_id'] = realId;
+        changed = true;
+      }
+      if (kind === 'account' && copy['budget_account_id'] === tempId) {
+        copy['budget_account_id'] = realId;
         changed = true;
       }
       if (kind === 'tag' && copy['tag_id'] === tempId) {

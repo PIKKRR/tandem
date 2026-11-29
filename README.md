@@ -1,8 +1,10 @@
 # Tandem
 
-Agenda privada para dos personas: citas, medicación, planes y avisos compartidos. Incluye sobres de gastos para repartir el dinero por objetivos. Cada evento tiene el estado de cada uno y solo se completa cuando ambas personas lo marcan.
+Agenda privada para dos personas: citas, medicación, planes, avisos compartidos, sobres de gastos y listas de la compra. Cada evento tiene el estado de cada uno y solo se completa cuando ambas personas lo marcan.
 
 > **Despliegue:** instancia privada autoalojada en una Raspberry Pi 5, accesible solo por Tailscale.
+
+Historial de cambios en [CHANGELOG.md](CHANGELOG.md).
 
 
 PWA instalable, responsive, con modo claro/oscuro, notificaciones Web Push nativas y sincronización en tiempo real. Pensada para ejecutarse en una Raspberry Pi 5 y accederse por Tailscale.
@@ -34,6 +36,8 @@ PWA instalable, responsive, con modo claro/oscuro, notificaciones Web Push nativ
 - Aviso push al otro miembro cuando uno crea un evento, lo completa o lo pospone, con título y fecha.
 - Calendario mes/semana/día y agenda con filtros.
 - Sobres de gastos compartidos: cuentas con saldo, ingresos/gastos, etiquetas con color, tiempo real y aviso push al añadir un movimiento.
+- Listas de la compra compartidas: supermercados con color, productos con checkbox estilo Notion, cierre con importe y ticket, gasto opcional en un sobre, tiempo real y push por lista y por producto.
+- Backup automático cada 6 horas de PostgreSQL, media y `.env`, con retención de 10 días.
 - Botón central contextual: en Agenda y Calendario crea un evento; en Gastos abre un movimiento sobre la cuenta seleccionada.
 - Avatar propio con recorte cuadrado y fallback a iniciales.
 - Modo sin conexión: caché de la última agenda, cola de cambios y sincronización automática al volver la red, con claves de idempotencia para no duplicar eventos, completados, posposiciones, sobres, movimientos ni etiquetas al reintentar.
@@ -184,6 +188,8 @@ systemctl is-enabled docker tailscaled tandem.service
 - Al crear un evento, el otro miembro recibe un push inmediato con el título y la fecha. Se envía en segundo plano para no retrasar el guardado y respeta `push_enabled`.
 - Cuando alguien completa o pospone una tarea compartida, el resto de participantes recibe también un push con la acción y la nueva hora. No se avisa a quien ya la tenía completada ni a uno mismo.
 - Al añadir un ingreso o gasto, el otro miembro recibe un push con la cantidad, la etiqueta y el sobre.
+- Al crear, editar o borrar una lista de la compra se avisa al otro con el supermercado y la fecha.
+- Al marcar un producto, el otro recibe un push del estilo “Antonio ha cogido Tomates”.
 - En iPhone hay que instalar primero la PWA en la pantalla de inicio y abrirla desde ahí (iOS 16.4+). Safari no permite push en una pestaña normal.
 - El scheduler revisa avisos cada 30 segundos y envía los que correspondan.
 - Posponer crea un aviso nuevo sin modificar la hora original del evento.
@@ -222,20 +228,42 @@ E2E_BASE_URL=https://raspberrypi.tailXXXX.ts.net:8444 E2E_OFFLINE=1 npm run e2e
 
 El test de push abre un navegador con interfaz (`headless: false`) porque Chromium headless deniega el permiso de notificaciones; es la única forma de validar la suscripción real.
 
-Las pruebas cubren login, persistencia de sesión, calendario, selección de fecha, tema, alta de evento, posposición, finalización individual, regla compartida, tiempo real, filtros, edición, borrado, avatar, responsive móvil, sobres de gastos, saldo, etiquetas, push y cola offline.
+Las pruebas cubren login, persistencia de sesión, calendario, selección de fecha, tema, alta de evento, posposición, finalización individual, regla compartida, tiempo real, filtros, edición, borrado, avatar, responsive móvil, sobres de gastos, saldo, etiquetas, listas de la compra, productos, cierre con importe, push y cola offline.
 
 ## Backups
 
+Backup automático cada 6 horas con retención de 10 días:
+
+- PostgreSQL: `backups/db-*.sql.gz`.
+- Media (avatares y tickets): `backups/media-*.tar.gz`.
+- Configuración: `backups/env-*.env.gz` con permisos `600`.
+
+El timer de systemd ejecuta `scripts/backup.sh` a las 00:17, 06:17, 12:17 y 18:17. Para instalarlo en la Raspberry:
+
 ```bash
-cd /mnt/data/tandem
-docker compose exec -T db pg_dump -U tandem tandem | gzip > tandem-$(date +%F).sql.gz
+sudo cp deploy/systemd/tandem-backup.service /etc/systemd/system/
+sudo cp deploy/systemd/tandem-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now tandem-backup.timer
+sudo systemctl start tandem-backup.service
+systemctl list-timers tandem-backup.timer
 ```
 
-Restaurar:
+Restaurar la base de datos:
 
 ```bash
-gunzip -c tandem-2026-11-27.sql.gz | docker compose exec -T db psql -U tandem tandem
+gunzip -c backups/db-2026-11-29_18-54-34.sql.gz \
+  | docker compose exec -T db psql -U tandem tandem
 ```
+
+Restaurar media:
+
+```bash
+docker compose exec -T backend tar xzf - -C /app/media \
+  < backups/media-2026-11-29_18-54-34.tar.gz
+```
+
+Los backups están excluidos de Git porque contienen secretos y datos personales.
 
 ## Estructura
 
@@ -245,11 +273,12 @@ tandem/
 │   ├── accounts/          usuarios, pareja, JWT, push
 │   ├── events/            eventos, ocurrencias, estados, recordatorios
 │   ├── budgets/           sobres, ingresos/gastos y etiquetas
+│   ├── shopping/          listas de la compra, productos y supermercados
 │   ├── config/            settings, ASGI, URLs, canales
 │   └── Dockerfile
 ├── frontend/
 │   ├── src/app/core/      auth, API, realtime, tema, push
-│   ├── src/app/features/  auth, agenda, calendario, eventos, ajustes
+│   ├── src/app/features/  auth, agenda, calendario, eventos, gastos, compra, ajustes
 │   ├── src/app/shared/    componentes reutilizables
 │   ├── src/sw.js          service worker (Workbox + push)
 │   └── Dockerfile
@@ -277,3 +306,4 @@ tandem/
 - El calendario materializa un año de ocurrencias y el scheduler extiende el horizonte automáticamente.
 - Sin conexión se puede consultar la última agenda cacheada y crear/editar/completar/posponer; los cambios se envían al recuperar red. Los eventos creados offline no admiten acciones hasta sincronizarse y la vista detalle de esos borradores no está disponible.
 - El avatar se sirve desde `/uploads/` (volumen `media`) y se recorta a 512×512 WebP.
+- En la compra offline se guardan listas, productos, cambios de estado y el importe de cierre. La foto del ticket requiere conexión; el importe se puede añadir después.

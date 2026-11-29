@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Tandem backup every 6 hours
+
+[Timer]
+OnCalendar=*-*-* 00/6:17:00
+Persistent=true
+RandomizedDelaySec=300
+Unit=tandem-backup.service
+
+[Install]
+WantedBy=timers.target

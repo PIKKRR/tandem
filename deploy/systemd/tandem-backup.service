@@ -1,0 +1,14 @@
+[Unit]
+Description=Tandem backup (PostgreSQL + media + .env)
+Requires=docker.service
+RequiresMountsFor=/mnt/data
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/mnt/data/tandem
+ExecStart=/usr/bin/bash /mnt/data/tandem/scripts/backup.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

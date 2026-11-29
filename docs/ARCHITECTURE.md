@@ -78,6 +78,14 @@ Extiende `AbstractUser`.
 - `BudgetAccount`, `BudgetTag` y `BudgetTransaction` guardan un `client_mutation_id` UUID único para deduplicar reintentos de la cola offline.
 - Al crear una pareja se crean etiquetas iniciales: Comida, Transporte, Ocio, Casa, Salud y Otros.
 
+### `shopping.Supermarket` / `shopping.ShoppingList` / `shopping.ShoppingItem`
+
+- `Supermarket`: supermercado compartido con nombre y color, único por pareja.
+- `ShoppingList`: supermercado, fecha, interruptor `reflect_expense`, cuenta de gastos opcional, estado `open`/`closed`, importe total, ticket, fecha de cierre y transacción de gasto vinculada.
+- `ShoppingItem`: producto de una lista con `text`, `checked`, `checked_by`, `checked_at`, `position` y `client_mutation_id`.
+- Al cerrar una compra con `reflect_expense`, se crea o actualiza automáticamente un `BudgetTransaction` de tipo gasto en la cuenta elegida. Si la compra se borra, también se borra el gasto vinculado.
+- Las listas, productos y supermercados creados offline usan `client_mutation_id` para no duplicarse.
+
 ### `events.Event`
 
 Plantilla de la serie.
@@ -198,6 +206,7 @@ Auditoría de posposiciones: ocurrencia, usuario, nueva hora, minutos.
 - Al crear un evento, el backend avisa al otro miembro en un hilo aparte (título, fecha y lugar) para no retrasar el guardado. El aviso respeta `push_enabled` y no repite el push si la creación se reintenta con la misma clave de idempotencia.
 - Al completar o posponer una tarea compartida, el resto de participantes recibe un push con la acción y, en el caso de posponer, la nueva hora. Los reintentos offline no repiten el aviso.
 - Al añadir un ingreso o gasto, el otro miembro recibe un push con la cantidad, la etiqueta y el sobre; se envía en segundo plano y sin acciones de ocurrencia.
+- En la compra se avisa al crear, editar o borrar una lista (con supermercado y fecha) y cada vez que alguien marca un producto: “Antonio ha cogido Tomates”.
 - `src/sw.js`:
   - precachea la app con Workbox;
   - muestra la notificación;
@@ -217,6 +226,7 @@ Auditoría de posposiciones: ocurrencia, usuario, nueva hora, minutos.
   - `occurrence.changed`
   - `couple.changed`
   - `budget.changed` (sobres, movimientos y etiquetas)
+  - `shopping.changed` (listas, productos y supermercados)
 - El frontend reconecta con backoff, refresca el token si recibe cierre 4401 y hace polling de respaldo cada 45 s.
 
 ## 9. Autenticación
@@ -253,6 +263,13 @@ Auditoría de posposiciones: ocurrencia, usuario, nueva hora, minutos.
 | GET/PATCH/DELETE | `/api/budget/transactions/{id}/` | Editar/borrar movimiento |
 | GET/POST | `/api/budget/tags/` | Etiquetas compartidas |
 | GET/PATCH/DELETE | `/api/budget/tags/{id}/` | Editar/borrar etiqueta |
+| GET/POST | `/api/shopping/supermarkets/` | Supermercados |
+| GET/POST | `/api/shopping/lists/` | Listas de la compra |
+| GET/PATCH/DELETE | `/api/shopping/lists/{id}/` | Detalle/edición/borrado |
+| POST | `/api/shopping/lists/{id}/close/` | Cerrar compra con importe y ticket |
+| PATCH | `/api/shopping/lists/{id}/purchase/` | Editar importe/foto de una compra cerrada |
+| GET/POST | `/api/shopping/items/?list=` | Productos de una lista |
+| GET/PATCH/DELETE | `/api/shopping/items/{id}/` | Editar/marcar/borrar producto |
 | GET | `/api/auth/push/public-key/` | Clave VAPID |
 | POST | `/api/auth/push/subscribe/` | Alta de dispositivo |
 | POST | `/api/auth/push/unsubscribe/` | Baja |
@@ -288,6 +305,7 @@ Filtros de agenda: `upcoming`, `snoozed`, `completed`, `all`.
 - `OfflineService` expone `online`, `pendingCount` y `syncing`; la barra de estado del shell y la agenda muestran “Sin conexión” en lugar de “En directo”.
 - Al cerrar sesión se avisa si hay cambios pendientes y se limpian cola y cachés para no mezclar usuarios.
 - Los sobres de gastos también se encolan offline: cuentas, movimientos y etiquetas. Se usan IDs temporales negativos y, al sincronizar, se mapean a los IDs reales antes de enviar las mutaciones dependientes. Las creaciones llevan `client_mutation_id` para que un reintento no duplique el sobre, el movimiento ni la etiqueta.
+- La compra se encola igual: supermercados, listas, productos y cierre con importe. Los IDs temporales de supermercado/lista/producto se remapean al sincronizar. El ticket se puede añadir después desde la compra cerrada.
 
 ## 13. Avatares
 
@@ -303,3 +321,13 @@ Filtros de agenda: `upcoming`, `snoozed`, `completed`, `all`.
 - **Tailscale Serve** evita gestionar certificados y no abre puertos a Internet.
 - Las excepciones “solo esta ocurrencia” y los adjuntos quedan fuera de esta versión.
 - El calendario semanal usa scroll horizontal en móviles estrechos.
+
+## 15. Backups automáticos
+
+- `scripts/backup.sh` genera cada ejecución:
+  - `db-*.sql.gz` con `pg_dump`;
+  - `media-*.tar.gz` desde `/app/media` (avatares y tickets);
+  - `env-*.env.gz` con el `.env` y permisos `600`.
+- `tandem-backup.timer` ejecuta el servicio a las 00:17, 06:17, 12:17 y 18:17.
+- La retención elimina archivos con más de 10 días.
+- Los backups viven en `/mnt/data/tandem/backups` y están excluidos de Git.

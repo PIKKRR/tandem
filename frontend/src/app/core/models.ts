@@ -188,6 +188,64 @@ export interface BudgetTransactionPayload {
   occurred_on: string;
 }
 
+export interface Supermarket {
+  id: number;
+  name: string;
+  color: string;
+}
+
+export interface ShoppingItem {
+  id: number;
+  shopping_list_id: number;
+  text: string;
+  checked: boolean;
+  checked_by: UserSummary | null;
+  checked_at: string | null;
+  position: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ShoppingStatus = 'open' | 'closed';
+
+export interface ShoppingList {
+  id: number;
+  supermarket: Supermarket;
+  shopping_date: string;
+  reflect_expense: boolean;
+  budget_account: { id: number; name: string; color: string } | null;
+  status: ShoppingStatus;
+  total_amount: string | null;
+  ticket_url: string | null;
+  closed_at: string | null;
+  items: ShoppingItem[];
+  created_by: UserSummary | null;
+  checked_count: number;
+  item_count: number;
+  pending_close: boolean;
+  created_at: string;
+  updated_at: string;
+  _offline?: boolean;
+}
+
+export interface SupermarketPayload {
+  name: string;
+  color: string;
+}
+
+export interface ShoppingListPayload {
+  supermarket_id: number;
+  shopping_date: string;
+  reflect_expense: boolean;
+  budget_account_id: number | null;
+}
+
+export interface ShoppingItemPayload {
+  shopping_list_id: number;
+  text: string;
+  position?: number;
+}
+
 export interface AuthResponse {
   access: string;
   refresh: string;
@@ -214,10 +272,12 @@ export interface RealtimeEvent {
     | 'occurrence.changed'
     | 'couple.changed'
     | 'budget.changed'
+    | 'shopping.changed'
     | 'pong';
   event_id?: number;
   occurrence_id?: number;
   account_id?: number | null;
+  list_id?: number | null;
   actor_id?: number;
   updated_at?: string;
 }

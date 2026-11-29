@@ -1,0 +1,511 @@
+<div class="page shopping-page">
+  @if (activeList(); as list) {
+    <header class="detail-head">
+      <button class="icon-btn" type="button" aria-label="Volver a las listas" (click)="backToLists()">
+        <app-icon name="chevron-left" [size]="20" />
+      </button>
+      <div class="detail-title">
+        <p class="eyebrow">Lista de la compra</p>
+        <h1>{{ list.supermarket.name }}</h1>
+        <p class="page-subtitle">{{ formatDate(list.shopping_date) }} · {{ itemProgress(list) }}</p>
+      </div>
+      <div class="detail-actions">
+        <button class="icon-btn" type="button" aria-label="Editar lista" (click)="openListModal(list)">
+          <app-icon name="edit" [size]="18" />
+        </button>
+      </div>
+    </header>
+
+    <section class="progress-card">
+      <div class="progress-head">
+        <div>
+          <span class="progress-label">Progreso</span>
+          <strong>{{ list.checked_count }} / {{ list.item_count }}</strong>
+        </div>
+        <span class="progress-percent">{{ progress(list) }}%</span>
+      </div>
+      <div class="progress-bar"><span [style.width.%]="progress(list)"></span></div>
+      @if (list.pending_close) {
+        <div class="ready-banner">
+          <app-icon name="check-circle" [size]="18" />
+          <span>Todos los productos están cogidos. Ya puedes cerrar la compra y apuntar el importe.</span>
+        </div>
+      }
+      @if (list.status === 'open') {
+        <div class="progress-actions">
+          <button
+            class="btn btn--primary"
+            type="button"
+            [disabled]="!list.pending_close"
+            (click)="openCloseModal(list)"
+          >
+            <app-icon name="check" [size]="17" />
+            Cerrar compra
+          </button>
+          <button class="btn btn--secondary" type="button" (click)="openSupermarkets()">
+            <app-icon name="tag" [size]="16" />
+            Supermercados
+          </button>
+        </div>
+      }
+    </section>
+
+    <section class="products-card">
+      <header class="products-head">
+        <div>
+          <h2>Productos</h2>
+          <p>Escribe una línea por producto. Marca el cuadro para tacharlo.</p>
+        </div>
+      </header>
+
+      <div class="product-list">
+        @for (item of list.items; track item.id) {
+          <div class="product-row" [class.product-row--done]="item.checked">
+            <button
+              class="product-check"
+              type="button"
+              [attr.aria-label]="item.checked ? 'Desmarcar ' + item.text : 'Marcar ' + item.text"
+              [attr.aria-pressed]="item.checked"
+              (click)="toggleItem(item)"
+            >
+              @if (item.checked) {
+                <app-icon name="check" [size]="15" />
+              }
+            </button>
+            <input
+              class="product-input"
+              type="text"
+              [value]="item.text"
+              [attr.aria-label]="'Producto ' + item.text"
+              (blur)="saveItemText(item, $event)"
+              (keydown.enter)="saveItemText(item, $event); $any($event.target).blur()"
+            />
+            <button class="product-remove" type="button" [attr.aria-label]="'Quitar ' + item.text" (click)="deleteItem(item)">
+              <app-icon name="x" [size]="15" />
+            </button>
+          </div>
+        } @empty {
+          <app-empty-state
+            icon="cart"
+            title="La lista está vacía"
+            message="Añade el primer producto abajo. Cada línea tendrá su propio checkbox."
+          />
+        }
+      </div>
+
+      <form class="add-product" (submit)="addItem(); $event.preventDefault()">
+        <app-icon name="plus" [size]="17" />
+        <input
+          class="product-input add-product-input"
+          type="text"
+          placeholder="Añadir producto y pulsar Enter…"
+          [value]="newItemText()"
+          (input)="newItemText.set($any($event.target).value)"
+          autocomplete="off"
+        />
+        <button class="btn btn--secondary btn--sm" type="submit" [disabled]="!newItemText().trim()">
+          Añadir
+        </button>
+      </form>
+    </section>
+  } @else {
+    <header class="page-head">
+      <div>
+        <p class="eyebrow">Casa y compra</p>
+        <h1>Compra</h1>
+        <p class="page-subtitle">Listas compartidas, productos tachados y compras cerradas con su ticket.</p>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn--secondary" type="button" (click)="openSupermarkets()">
+          <app-icon name="tag" [size]="16" />
+          Supermercados
+        </button>
+        <button class="btn btn--primary" type="button" (click)="openListModal(null)">
+          <app-icon name="plus" [size]="17" />
+          Nueva lista
+        </button>
+      </div>
+    </header>
+
+    @if (error()) {
+      <div class="inline-error" role="alert">
+        <app-icon name="alert" [size]="17" />
+        <span>{{ error() }}</span>
+      </div>
+    }
+
+    @if (loading()) {
+      <div class="shopping-loading"><app-icon name="loader" [size]="22" /> Cargando compra…</div>
+    } @else {
+      <section class="shopping-section">
+        <header class="section-head">
+          <div>
+            <h2>Listas abiertas</h2>
+            <p>{{ totalOpen() }} {{ totalOpen() === 1 ? 'lista' : 'listas' }} en marcha.</p>
+          </div>
+        </header>
+
+        @if (openLists().length === 0) {
+          <app-empty-state
+            icon="cart"
+            title="No hay listas abiertas"
+            message="Crea una lista para el próximo súper. Podéis añadir productos y tacharlos entre los dos."
+          >
+            <button class="btn btn--primary" type="button" (click)="openListModal(null)">
+              <app-icon name="plus" [size]="17" />
+              Crear lista
+            </button>
+          </app-empty-state>
+        } @else {
+          <div class="list-grid">
+            @for (list of openLists(); track list.id) {
+              <article
+                class="list-card"
+                [style.--super]="list.supermarket.color"
+                (click)="openList(list)"
+                (pointerdown)="onListPointerDown($event, list)"
+                (pointerup)="onPointerUp()"
+                (pointercancel)="onPointerUp()"
+                (pointerleave)="onPointerUp()"
+                (contextmenu)="onListContext($event, list)"
+              >
+                <div class="list-card-head">
+                  <span class="super-dot"></span>
+                  <span class="super-name">{{ list.supermarket.name }}</span>
+                  <span class="list-date">{{ formatDate(list.shopping_date) }}</span>
+                </div>
+                <div class="list-progress">
+                  <span [style.width.%]="progress(list)"></span>
+                </div>
+                <div class="list-card-foot">
+                  <span>{{ itemProgress(list) }}</span>
+                  @if (list.pending_close) {
+                    <span class="ready-badge">Lista completa</span>
+                  } @else {
+                    <app-icon name="chevron-right" [size]="16" />
+                  }
+                </div>
+              </article>
+            }
+          </div>
+        }
+      </section>
+
+      <section class="shopping-section">
+        <header class="section-head">
+          <div>
+            <h2>Últimas compras</h2>
+            <p>La más reciente arriba. Desliza para borrar, mantén pulsada para editar.</p>
+          </div>
+        </header>
+
+        @if (purchases().length === 0) {
+          <app-empty-state
+            icon="wallet"
+            title="Todavía no hay compras cerradas"
+            message="Cuando terminéis una lista, cerrad la compra con el importe y quedará aquí."
+          />
+        } @else {
+          <div class="purchase-list">
+            @for (purchase of purchases(); track purchase.id) {
+              <article
+                class="purchase-row"
+                (click)="openPurchaseDetail(purchase)"
+                (pointerdown)="onPurchasePointerDown($event, purchase)"
+                (pointermove)="onPointerMove($event)"
+                (pointerup)="onPurchasePointerUp($event, purchase)"
+                (pointercancel)="onPurchasePointerUp($event, purchase)"
+                (contextmenu)="onPurchaseContext($event, purchase)"
+              >
+                <span class="purchase-icon"><app-icon name="cart" [size]="18" /></span>
+                <div class="purchase-copy">
+                  <strong>{{ purchase.supermarket.name }}</strong>
+                  <span>{{ formatDate(purchase.shopping_date) }} · {{ purchase.item_count }} productos</span>
+                </div>
+                <strong class="purchase-amount">{{ formatMoney(purchase.total_amount) }}</strong>
+                @if (purchase.ticket_url) {
+                  <app-icon name="camera" [size]="15" />
+                }
+                <app-icon name="chevron-right" [size]="16" />
+              </article>
+            }
+          </div>
+        }
+      </section>
+    }
+  }
+</div>
+
+@if (listModal(); as modal) {
+  <div class="modal-backdrop" (click)="closeListModal()">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="list-modal-title" (click)="$event.stopPropagation()">
+      <header class="modal-head">
+        <div>
+          <p class="eyebrow">{{ modal.list ? 'Editar lista' : 'Nueva lista' }}</p>
+          <h2 id="list-modal-title">{{ modal.list ? 'Lista de la compra' : 'Empezar una lista' }}</h2>
+        </div>
+        <button class="icon-btn" type="button" aria-label="Cerrar" (click)="closeListModal()">
+          <app-icon name="x" [size]="19" />
+        </button>
+      </header>
+
+      <form [formGroup]="listForm" (ngSubmit)="saveList()" class="modal-form">
+        <label class="field">
+          <span class="label">Supermercado</span>
+          <select class="select" formControlName="supermarket_id">
+            @for (supermarket of supermarkets(); track supermarket.id) {
+              <option [ngValue]="supermarket.id">{{ supermarket.name }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="field">
+          <span class="label">Fecha</span>
+          <input class="input" type="date" formControlName="shopping_date" />
+        </label>
+
+        <label class="switch-row">
+          <span>
+            <strong>Reflejar el gasto en una cuenta</strong>
+            <span class="hint">El importe se restará del saldo del sobre elegido.</span>
+          </span>
+          <input type="checkbox" formControlName="reflect_expense" />
+        </label>
+
+        @if (listForm.controls.reflect_expense.value) {
+          <label class="field">
+            <span class="label">Cuenta de gastos</span>
+            <select class="select" formControlName="budget_account_id">
+              <option [ngValue]="0">Elige una cuenta</option>
+              @for (account of accounts(); track account.id) {
+                <option [ngValue]="account.id">{{ account.name }} · {{ formatMoney(account.balance) }}</option>
+              }
+            </select>
+          </label>
+        }
+
+        @if (formError()) {
+          <p class="form-error" role="alert">{{ formError() }}</p>
+        }
+
+        <div class="modal-actions">
+          @if (modal.list) {
+            <button class="btn btn--danger-ghost" type="button" (click)="deleteList(modal.list)">
+              <app-icon name="trash" [size]="16" />
+              Eliminar lista
+            </button>
+            @if (modal.list.status === 'open' && modal.list.pending_close) {
+              <button class="btn btn--secondary" type="button" (click)="closeListModal(); openCloseModal(modal.list)">
+                <app-icon name="check" [size]="16" />
+                Cerrar compra
+              </button>
+            }
+          }
+          <span class="modal-spacer"></span>
+          <button class="btn btn--ghost" type="button" (click)="openSupermarkets()">Supermercados</button>
+          <button class="btn btn--secondary" type="button" (click)="closeListModal()">Cancelar</button>
+          <button class="btn btn--primary" type="submit" [disabled]="saving()">
+            @if (saving()) { <app-icon name="loader" [size]="16" /> Guardando… }
+            @else { Guardar }
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (supermarketModal()) {
+  <div class="modal-backdrop" (click)="closeSupermarkets()">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="supermarket-modal-title" (click)="$event.stopPropagation()">
+      <header class="modal-head">
+        <div>
+          <p class="eyebrow">Configuración</p>
+          <h2 id="supermarket-modal-title">Supermercados</h2>
+          <p class="modal-subtitle">Nombre y color para cada supermercado.</p>
+        </div>
+        <button class="icon-btn" type="button" aria-label="Cerrar" (click)="closeSupermarkets()">
+          <app-icon name="x" [size]="19" />
+        </button>
+      </header>
+
+      <div class="tag-list">
+        @for (supermarket of supermarkets(); track supermarket.id) {
+          <div class="tag-row">
+            <span class="tag-chip" [style.--tag]="supermarket.color">
+              <span class="tag-dot"></span>
+              {{ supermarket.name }}
+            </span>
+            <span class="tag-row-actions">
+              <button class="icon-btn icon-btn--sm" type="button" aria-label="Editar supermercado" (click)="editSupermarket(supermarket)">
+                <app-icon name="edit" [size]="15" />
+              </button>
+              <button class="icon-btn icon-btn--sm danger" type="button" aria-label="Eliminar supermercado" (click)="deleteSupermarket(supermarket)">
+                <app-icon name="trash" [size]="15" />
+              </button>
+            </span>
+          </div>
+        }
+      </div>
+
+      <form [formGroup]="supermarketForm" (ngSubmit)="saveSupermarket()" class="tag-form">
+        <p class="label">{{ editingSupermarket() ? 'Editar supermercado' : 'Nuevo supermercado' }}</p>
+        <div class="tag-form-row">
+          <input class="input" type="text" formControlName="name" placeholder="Nombre del supermercado" autocomplete="off" />
+          <div class="color-row color-row--compact">
+            @for (color of colors; track color) {
+              <button
+                class="color-dot"
+                type="button"
+                [style.background]="color"
+                [class.color-dot--active]="supermarketForm.controls.color.value === color"
+                [attr.aria-label]="'Elegir color ' + color"
+                (click)="pickSupermarketColor(color)"
+              ></button>
+            }
+          </div>
+        </div>
+        @if (formError()) { <p class="form-error" role="alert">{{ formError() }}</p> }
+        <div class="modal-actions">
+          @if (editingSupermarket()) {
+            <button class="btn btn--ghost" type="button" (click)="cancelSupermarketEdit()">Cancelar edición</button>
+          }
+          <span class="modal-spacer"></span>
+          <button class="btn btn--primary" type="submit" [disabled]="saving()">
+            @if (saving()) { <app-icon name="loader" [size]="16" /> Guardando… }
+            @else { {{ editingSupermarket() ? 'Guardar' : 'Añadir' }} }
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (closeModal(); as list) {
+  <div class="modal-backdrop" (click)="closeCloseModal()">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="close-modal-title" (click)="$event.stopPropagation()">
+      <header class="modal-head">
+        <div>
+          <p class="eyebrow">Cerrar compra</p>
+          <h2 id="close-modal-title">{{ list.supermarket.name }} · {{ formatDate(list.shopping_date) }}</h2>
+          <p class="modal-subtitle">{{ itemProgress(list) }}</p>
+        </div>
+        <button class="icon-btn" type="button" aria-label="Cerrar" (click)="closeCloseModal()">
+          <app-icon name="x" [size]="19" />
+        </button>
+      </header>
+
+      <form [formGroup]="closeForm" (ngSubmit)="saveClose()" class="modal-form">
+        <div class="amount-field">
+          <span class="amount-currency">€</span>
+          <input class="amount-input" type="text" inputmode="decimal" formControlName="amount" placeholder="0,00" />
+        </div>
+
+        <label class="field">
+          <span class="label">Foto del ticket <span class="optional">(opcional)</span></span>
+          <input class="input" type="file" accept="image/*" [disabled]="!offline.online()" (change)="selectCloseTicket($event)" />
+          @if (!offline.online()) {
+            <span class="hint">Podrás añadir la foto cuando vuelva la conexión.</span>
+          }
+          @if (closeFile(); as file) {
+            <span class="hint">Seleccionada: {{ file.name }}</span>
+          }
+        </label>
+
+        @if (formError()) { <p class="form-error" role="alert">{{ formError() }}</p> }
+
+        <div class="modal-actions">
+          <span class="modal-spacer"></span>
+          <button class="btn btn--secondary" type="button" (click)="closeCloseModal()">Cancelar</button>
+          <button class="btn btn--primary" type="submit" [disabled]="saving()">
+            @if (saving()) { <app-icon name="loader" [size]="16" /> Cerrando… }
+            @else { Cerrar compra }
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (purchaseDetail(); as purchase) {
+  <div class="modal-backdrop" (click)="purchaseDetail.set(null)">
+    <section class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <header class="modal-head">
+        <div>
+          <p class="eyebrow">Compra cerrada</p>
+          <h2>{{ purchase.supermarket.name }}</h2>
+          <p class="modal-subtitle">{{ formatDate(purchase.shopping_date) }}</p>
+        </div>
+        <button class="icon-btn" type="button" aria-label="Cerrar" (click)="purchaseDetail.set(null)">
+          <app-icon name="x" [size]="19" />
+        </button>
+      </header>
+
+      <div class="purchase-total">{{ formatMoney(purchase.total_amount) }}</div>
+      @if (purchase.ticket_url) {
+        <img class="ticket-image" [src]="purchase.ticket_url" alt="Ticket de la compra" />
+      } @else {
+        <p class="hint">Sin foto de ticket.</p>
+      }
+      <div class="purchase-items">
+        @for (item of purchase.items; track item.id) {
+          <div class="purchase-item" [class.purchase-item--done]="item.checked">
+            <app-icon [name]="item.checked ? 'check-circle' : 'circle'" [size]="15" />
+            <span>{{ item.text }}</span>
+          </div>
+        }
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn--secondary" type="button" (click)="purchaseDetail.set(null); openPurchaseEdit(purchase)">
+          <app-icon name="edit" [size]="16" />
+          Editar importe/foto
+        </button>
+        <span class="modal-spacer"></span>
+        <button class="btn btn--danger-ghost" type="button" (click)="deleteList(purchase)">Eliminar compra</button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (purchaseEdit(); as purchase) {
+  <div class="modal-backdrop" (click)="closePurchaseEdit()">
+    <section class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <header class="modal-head">
+        <div>
+          <p class="eyebrow">Editar compra</p>
+          <h2>{{ purchase.supermarket.name }}</h2>
+          <p class="modal-subtitle">{{ formatDate(purchase.shopping_date) }}</p>
+        </div>
+        <button class="icon-btn" type="button" aria-label="Cerrar" (click)="closePurchaseEdit()">
+          <app-icon name="x" [size]="19" />
+        </button>
+      </header>
+
+      <form [formGroup]="purchaseForm" (ngSubmit)="savePurchaseEdit()" class="modal-form">
+        <div class="amount-field">
+          <span class="amount-currency">€</span>
+          <input class="amount-input" type="text" inputmode="decimal" formControlName="amount" placeholder="0,00" />
+        </div>
+        <label class="field">
+          <span class="label">Cambiar foto del ticket <span class="optional">(opcional)</span></span>
+          <input class="input" type="file" accept="image/*" [disabled]="!offline.online()" (change)="selectPurchaseTicket($event)" />
+          @if (ticketFile(); as file) { <span class="hint">Seleccionada: {{ file.name }}</span> }
+        </label>
+        @if (purchase.ticket_url) {
+          <label class="switch-row">
+            <span><strong>Quitar foto actual</strong></span>
+            <input type="checkbox" [checked]="removeTicket()" (change)="removeTicket.set($any($event.target).checked)" />
+          </label>
+        }
+        @if (formError()) { <p class="form-error" role="alert">{{ formError() }}</p> }
+        <div class="modal-actions">
+          <span class="modal-spacer"></span>
+          <button class="btn btn--secondary" type="button" (click)="closePurchaseEdit()">Cancelar</button>
+          <button class="btn btn--primary" type="submit" [disabled]="saving()">
+            @if (saving()) { <app-icon name="loader" [size]="16" /> Guardando… }
+            @else { Guardar }
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
