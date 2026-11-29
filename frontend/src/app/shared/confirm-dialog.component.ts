@@ -41,7 +41,7 @@ import { ConfirmService } from '../core/confirm.service';
       .scrim {
         position: fixed;
         inset: 0;
-        z-index: 95;
+        z-index: 300;
         background: rgba(0, 0, 0, 0.38);
         backdrop-filter: blur(3px);
         display: grid;

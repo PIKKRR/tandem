@@ -45,6 +45,7 @@ Todas las cambios relevantes de Tandem. Formato basado en Keep a Changelog.
 - Los productos y listas creados offline no se duplican al reintentar.
 - Los borrados offline repetidos se consideran correctos si el servidor ya devolvió 404.
 - Los errores 5xx se conservan en cola en lugar de perder cambios.
+- El diálogo de confirmación queda por encima de los modales (plantillas, supermercados, compras) y ya se puede pulsar “Eliminar”.
 
 ### Eliminado
 
