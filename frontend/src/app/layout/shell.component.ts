@@ -554,6 +554,23 @@ import { ToastHostComponent } from '../shared/toast-host.component';
           transform: translateY(-11px) scale(0.97);
         }
       }
+      @media (max-width: 420px) {
+        .bottom-nav {
+          padding-left: 6px;
+          padding-right: 6px;
+        }
+        .bottom-item {
+          font-size: 8.8px;
+          gap: 1px;
+          padding: 0 2px;
+        }
+        .bottom-item span {
+          max-width: 100%;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+      }
     `,
   ],
 })
