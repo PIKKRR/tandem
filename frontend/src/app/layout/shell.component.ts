@@ -235,15 +235,6 @@ import { ToastHostComponent } from '../shared/toast-host.component';
             <app-icon name="cart" [size]="22" />
             <span>Compra</span>
           </a>
-          <a
-            class="bottom-item"
-            routerLink="/settings"
-            routerLinkActive="bottom-item--active"
-            aria-label="Ajustes"
-          >
-            <app-icon name="settings" [size]="22" />
-            <span>Ajustes</span>
-          </a>
         </nav>
       </div>
 
@@ -496,7 +487,7 @@ import { ToastHostComponent } from '../shared/toast-host.component';
         }
         .bottom-nav {
           display: grid;
-          grid-template-columns: 1fr 1fr 74px 1fr 1fr 1fr;
+          grid-template-columns: 1fr 1fr 74px 1fr 1fr;
           align-items: end;
           position: fixed;
           bottom: 0;
