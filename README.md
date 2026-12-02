@@ -11,6 +11,10 @@
 - 🔒 Self-hosted: your data stays on your device.
 - 💾 Easy backups.
 
+> ⭐ **If Tandem is useful to you, give it a star on GitHub** → [PIKKRR/tandem](https://github.com/PIKKRR/tandem). It helps other people discover the project.
+>
+> ⭐ **Si Tandem te resulta útil, dale una estrella en GitHub** → [PIKKRR/tandem](https://github.com/PIKKRR/tandem). Ayuda a que más gente lo descubra.
+
 [English](#english) · [Español](#español)
 
 ---
@@ -253,6 +257,12 @@ You can create a backup at any time with `./scripts/backup.sh` (macOS/Linux). On
 - Everyone in the same space can see the shared events, expenses and shopping lists.
 - The interface and the notifications respect each person's chosen language.
 
+### ⭐ Support the project
+
+If Tandem saves you time or helps your home stay organized, please give the repository a star. It is free, takes one click, and helps more people find it:
+
+**<https://github.com/PIKKRR/tandem>**
+
 ---
 
 ## Español
@@ -492,6 +502,12 @@ Puedes crear una copia de seguridad cuando quieras con `./scripts/backup.sh` (ma
 - Tandem está pensado para una red doméstica privada. No lo expongas directamente a internet sin HTTPS y un inicio de sesión seguro.
 - Todas las personas del mismo espacio ven los eventos, gastos y listas compartidas.
 - La interfaz y las notificaciones respetan el idioma elegido por cada persona.
+
+### ⭐ Apoya el proyecto
+
+Si Tandem te ahorra tiempo o ayuda a organizar tu casa, dale una estrella al repositorio. Es gratis, es un clic y ayuda a que más gente lo encuentre:
+
+**<https://github.com/PIKKRR/tandem>**
 
 ---
 
