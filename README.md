@@ -2,6 +2,8 @@
 
 # Telar
 
+<img src="docs/images/telar-banner.svg" alt="Telar" width="420">
+
 **A private, shared life organizer for your home.**<br>
 **Una agenda privada y compartida para tu casa.**
 
@@ -49,6 +51,16 @@
 - No technical knowledge required. You will copy and paste a few commands.
 
 > **Important:** Telar keeps all your data on the computer where you install it. Nothing is sent to a third party.
+
+### What each module does
+
+**Agenda** — your day-to-day list. It groups upcoming, snoozed and completed events, shows each person's status and lets you create appointments, medication doses or shared plans. An event is only completed when everyone participating marks it.
+
+**Calendar** — the same agenda in month, week and day views. Tap any day to see its plans, check who is participating and add something new without losing context.
+
+**Expenses** — a simple envelope savings system. Create expense accounts (for example Fun, Fuel or Holidays), add income and expenses, assign a colored tag and always see the balance. Every member shares the same envelopes and transactions.
+
+**Shopping** — shared shopping lists for the home. Choose a supermarket, import a reusable template, check products as you put them in the cart, and close the purchase with the total and an optional receipt. If you want, the amount can be reflected automatically in an expense envelope.
 
 ### Step 1 · Install Docker
 
@@ -295,6 +307,16 @@ If Telar saves you time or helps your home stay organized, please give the repos
 - No hace falta saber programar. Solo copiar y pegar unos comandos.
 
 > **Importante:** Telar guarda todos los datos en el ordenador donde lo instalas. No se envía nada a terceros.
+
+### Qué hace cada módulo
+
+**Agenda** — tu día a día. Agrupa los eventos próximos, pospuestos y completados, muestra el estado de cada persona y permite crear citas, tomas de medicación o planes compartidos. Un evento solo se completa cuando todas las personas participantes lo marcan.
+
+**Calendario** — la misma agenda en vista de mes, semana y día. Toca cualquier día para ver sus planes, consultar quién participa y añadir algo nuevo sin perder el contexto.
+
+**Gastos** — un sistema de ahorro sencillo con sobres. Crea cuentas de gasto (por ejemplo Ocio, Gasolina o Vacaciones), apunta ingresos y gastos, asígnales una etiqueta de color y consulta siempre el saldo. Todas las personas comparten los mismos sobres y movimientos.
+
+**Compra** — listas de la compra compartidas para la casa. Elige el supermercado, importa una plantilla reutilizable, marca los productos según los vas cogiendo y cierra la compra con el importe y el ticket opcional. Si quieres, el gasto se refleja automáticamente en un sobre.
 
 ### Paso 1 · Instalar Docker
 
