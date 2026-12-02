@@ -9,7 +9,7 @@
 - 📱 Installable on iPhone, Android and desktop.
 - 🔔 Native push notifications.
 - 🔒 Self-hosted: your data stays on your device.
-- 💾 Automatic backups.
+- 💾 Easy backups.
 
 [English](#english) · [Español](#español)
 
@@ -217,7 +217,7 @@ Tandem stores its data in Docker volumes on the same computer:
 - Uploaded photos (avatars and receipts).
 - Configuration in the `.env` file.
 
-Backups are created automatically every 6 hours by the included systemd timer (Linux). You can also run `./scripts/backup.sh` whenever you want.
+You can create a backup at any time with `./scripts/backup.sh` (macOS/Linux). On Linux, the included systemd timer can create one automatically every 6 hours; see `deploy/systemd/`.
 
 ### If something does not work
 
@@ -437,7 +437,7 @@ Tandem guarda los datos en volúmenes de Docker dentro del mismo ordenador:
 - Las fotos subidas (avatares y tickets).
 - La configuración en el archivo `.env`.
 
-Las copias de seguridad se crean automáticamente cada 6 horas con el temporizador systemd incluido (Linux). También puedes ejecutar `./scripts/backup.sh` cuando quieras.
+Puedes crear una copia de seguridad cuando quieras con `./scripts/backup.sh` (macOS/Linux). En Linux, el temporizador systemd incluido puede crearlas automáticamente cada 6 horas; consulta `deploy/systemd/`.
 
 ### Si algo no funciona
 
