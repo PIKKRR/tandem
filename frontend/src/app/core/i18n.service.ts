@@ -631,6 +631,39 @@ const EN: Record<string, string> = {
     'The reminder must be between 0 and 7 days before.',
   'No perteneces a ningún espacio compartido.':
     'You do not belong to any shared space.',
+  'Todavía no perteneces a ningún espacio.':
+    'You do not belong to a shared space yet.',
+  'Todas las personas deben pertenecer a tu espacio.':
+    'Everyone must belong to your space.',
+  'Introduce el código de invitación.': 'Enter the invite code.',
+  'Código de invitación no válido.': 'Invalid invite code.',
+  'Contraseña actualizada.': 'Password updated.',
+  'Notificación enviada.': 'Notification sent.',
+  'No hay dispositivos suscritos o Web Push no está configurado.':
+    'No subscribed devices or Web Push is not configured.',
+  'Adjunta una imagen en el campo avatar.':
+    'Attach an image in the avatar field.',
+  'El archivo no es una imagen válida.': 'The file is not a valid image.',
+  'Clave de idempotencia no válida.': 'Invalid idempotency key.',
+  'Cuenta no válida.': 'Invalid account.',
+  'El importe debe ser mayor que cero.': 'The amount must be greater than zero.',
+  'Elige entre 1 minuto y 7 días.': 'Choose between 1 minute and 7 days.',
+  'Elige una cuenta para reflejar el gasto.':
+    'Choose an account to reflect the expense.',
+  'Elige una cuenta.': 'Choose an account.',
+  'Elige una lista.': 'Choose a list.',
+  'Etiqueta no válida.': 'Invalid tag.',
+  'Hay avisos duplicados.': 'There are duplicate reminders.',
+  'Importe no válido.': 'Invalid amount.',
+  'Introduce el importe gastado.': 'Enter the amount spent.',
+  'La repetición no puede terminar antes de empezar.':
+    'The repeat cannot end before it starts.',
+  'Lista no válida.': 'Invalid list.',
+  'Minutos no válidos.': 'Invalid minutes.',
+  'Puedes configurar como máximo 5 avisos por evento.':
+    'You can set up to 5 reminders per event.',
+  'Supermercado no válido.': 'Invalid supermarket.',
+  'Suscripción push incompleta.': 'Incomplete push subscription.',
   'No participas en este evento.': 'You are not participating in this event.',
   'La nueva hora debe estar en el futuro.': 'The new time must be in the future.',
   'Ya existe ese supermercado.': 'That supermarket already exists.',
