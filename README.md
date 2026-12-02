@@ -164,21 +164,41 @@ Open **Settings → Language** and choose **Español** or **English**. The choic
 
 Push notifications work best after installing the app. On iPhone they require iOS 16.4 or later and an **HTTPS** address. On a computer, `http://localhost` is also allowed.
 
-### Step 10 · Access from outside your home (optional)
+### Step 10 · Access from outside your home with Tailscale (optional)
 
-The simplest and safest option is **Tailscale**, a private network that does not open ports on your router.
+Tailscale is **not required** to use Tandem on the computer where it is installed. It is the recommended option if you want:
+
+- to open Tandem from your phone, tablet or another network;
+- a valid **HTTPS** address without opening ports on your router;
+- push notifications and installation on iPhone.
+
+**What Tailscale is:** a private encrypted network that connects only your own devices. It does not store your Tandem data and does not expose Tandem to the public internet.
 
 1. Create a free account at <https://tailscale.com>.
-2. Install Tailscale on the Tandem computer and on your phone.
+2. Install Tailscale on the Tandem computer and on your phone or tablet, and sign in with the same account on both.
 3. On the Tandem computer, run:
 
    ```bash
    tailscale serve --bg --https=8444 http://127.0.0.1:8088
    ```
 
-4. Open the HTTPS address that Tailscale shows you.
+4. Check that it is active:
 
-With HTTPS, notifications and installation on iPhone work correctly. If you use a different address, update `APP_BASE_URL` in `.env` and run `docker compose up -d` again.
+   ```bash
+   tailscale serve status
+   ```
+
+5. Open the HTTPS address Tailscale shows you, normally something like `https://your-computer.your-tailnet.ts.net:8444`. From then on, use that address on your phone instead of `localhost`.
+
+With HTTPS, notifications and installation on iPhone work correctly. If Tailscale gives you a different address, update these values in `.env` by hand and run `docker compose up -d` again:
+
+```text
+APP_BASE_URL=https://your-computer.your-tailnet.ts.net:8444
+DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,backend,frontend,proxy,your-computer.your-tailnet.ts.net
+DJANGO_CSRF_TRUSTED_ORIGINS=https://your-computer.your-tailnet.ts.net:8444
+```
+
+> Do not regenerate `.env` with `--force` once Tandem has data: it would create a new database password and could break the connection.
 
 #### Alternative: use it only on your home Wi-Fi
 
@@ -384,21 +404,41 @@ Abre **Ajustes → Idioma** y elige **Español** o **English**. La elección se 
 
 Las notificaciones push funcionan mejor después de instalar la app. En iPhone necesitan iOS 16.4 o superior y una dirección **HTTPS**. En un ordenador, `http://localhost` también está permitido.
 
-### Paso 10 · Acceder desde fuera de casa (opcional)
+### Paso 10 · Acceder desde fuera de casa con Tailscale (opcional)
 
-La opción más sencilla y segura es **Tailscale**, una red privada que no abre puertos de tu router.
+Tailscale **no es obligatorio** para usar Tandem en el ordenador donde está instalado. Es la opción recomendada si quieres:
+
+- abrir Tandem desde el móvil, la tablet u otra red;
+- una dirección **HTTPS** válida sin abrir puertos en el router;
+- notificaciones push e instalación en iPhone.
+
+**Qué es Tailscale:** una red privada y cifrada que conecta solo tus propios dispositivos. No guarda los datos de Tandem ni expone Tandem a internet.
 
 1. Crea una cuenta gratuita en <https://tailscale.com>.
-2. Instala Tailscale en el ordenador donde está Tandem y en tu móvil.
+2. Instala Tailscale en el ordenador donde está Tandem y en tu móvil o tablet, e inicia sesión con la misma cuenta en ambos.
 3. En el ordenador de Tandem, ejecuta:
 
    ```bash
    tailscale serve --bg --https=8444 http://127.0.0.1:8088
    ```
 
-4. Abre la dirección HTTPS que te muestre Tailscale.
+4. Comprueba que está activo:
 
-Con HTTPS, las notificaciones y la instalación en iPhone funcionan correctamente. Si usas otra dirección, actualiza `APP_BASE_URL` en `.env` y vuelve a ejecutar `docker compose up -d`.
+   ```bash
+   tailscale serve status
+   ```
+
+5. Abre la dirección HTTPS que te muestre Tailscale, normalmente algo como `https://tu-ordenador.tu-tailnet.ts.net:8444`. A partir de ahí, usa esa dirección en el móvil en lugar de `localhost`.
+
+Con HTTPS, las notificaciones y la instalación en iPhone funcionan correctamente. Si Tailscale te da otra dirección, cambia estos valores en `.env` a mano y vuelve a ejecutar `docker compose up -d`:
+
+```text
+APP_BASE_URL=https://tu-ordenador.tu-tailnet.ts.net:8444
+DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,backend,frontend,proxy,tu-ordenador.tu-tailnet.ts.net
+DJANGO_CSRF_TRUSTED_ORIGINS=https://tu-ordenador.tu-tailnet.ts.net:8444
+```
+
+> No vuelvas a generar `.env` con `--force` cuando Tandem ya tenga datos: crearía una contraseña nueva de la base de datos y podría romper la conexión.
 
 #### Alternativa: usarlo solo en el Wi-Fi de casa
 
