@@ -5,10 +5,10 @@ from accounts.models import Couple, PushSubscription, User
 
 
 @admin.register(User)
-class TandemUserAdmin(UserAdmin):
+class TelarUserAdmin(UserAdmin):
     fieldsets = UserAdmin.fieldsets + (
         (
-            "Tandem",
+            "Telar",
             {
                 "fields": (
                     "display_name",

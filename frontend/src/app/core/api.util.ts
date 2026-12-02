@@ -12,7 +12,7 @@ export function apiErrorMessage(error: unknown, fallback = 'No se pudo completar
         if (Array.isArray(value) && typeof value[0] === 'string') return value[0];
       }
     }
-    if (error.status === 0) return 'No hay conexión con Tandem. Revisa tu red.';
+    if (error.status === 0) return 'No hay conexión con Telar. Revisa tu red.';
   }
   if (error instanceof Error && error.message) return error.message;
   return fallback;

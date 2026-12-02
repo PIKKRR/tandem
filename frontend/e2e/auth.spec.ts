@@ -15,7 +15,7 @@ test.describe('Autenticación', () => {
     await page.getByRole('button', { name: 'Cerrar sesión' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Cerrar sesión' }).click();
     await page.waitForURL('**/login');
-    await expect(page.getByRole('heading', { name: 'Entrar en Tandem' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Entrar en Telar' })).toBeVisible();
   });
 
   test('Antonio entra y ve el mismo espacio', async ({ page }) => {

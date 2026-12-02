@@ -1,4 +1,4 @@
-"""Genera los iconos de la PWA de Tandem sin dependencias externas."""
+"""Genera los iconos de la PWA de Telar sin dependencias externas."""
 
 from __future__ import annotations
 

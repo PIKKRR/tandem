@@ -103,7 +103,7 @@ def notification_payload(
 def send_test_notification(user) -> int:
     language = user_language(user)
     payload = notification_payload(
-        title=tr(language, "Tandem funciona", "Tandem is working"),
+        title=tr(language, "Telar funciona", "Telar is working"),
         body=tr(
             language,
             f"Hola {user.name}, las notificaciones están listas.",

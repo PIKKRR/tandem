@@ -10,7 +10,7 @@ import { Component, input } from '@angular/core';
         <span class="logo-dot logo-dot--blue"></span>
       </span>
       @if (!markOnly()) {
-        <span class="logo-word">Tandem</span>
+        <span class="logo-word">Telar</span>
       }
     </span>
   `,

@@ -61,7 +61,7 @@ import { TranslatePipe } from '../shared/translate.pipe';
       <a class="skip-link" href="#main-content">{{ 'Saltar al contenido' | t }}</a>
       <aside class="sidebar">
         <div class="sidebar-top">
-          <a class="brand-link" routerLink="/agenda" [attr.aria-label]="'Tandem, ir a la agenda' | t">
+          <a class="brand-link" routerLink="/agenda" [attr.aria-label]="'Telar, ir a la agenda' | t">
             <app-logo />
           </a>
           <a
@@ -136,7 +136,7 @@ import { TranslatePipe } from '../shared/translate.pipe';
 
       <div class="main">
         <header class="mobile-top">
-          <a routerLink="/agenda" [attr.aria-label]="'Tandem, ir a la agenda' | t" class="mobile-brand">
+          <a routerLink="/agenda" [attr.aria-label]="'Telar, ir a la agenda' | t" class="mobile-brand">
             <app-logo [small]="true" />
           </a>
           <div class="mobile-actions">

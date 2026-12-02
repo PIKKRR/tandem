@@ -1,6 +1,6 @@
 [Unit]
-Description=Tandem (Docker Compose)
-Documentation=https://github.com/PIKKRR/tandem
+Description=Telar (Docker Compose)
+Documentation=https://github.com/PIKKRR/telar
 Requires=docker.service
 RequiresMountsFor=/mnt/data
 After=docker.service mnt-data.mount network-online.target

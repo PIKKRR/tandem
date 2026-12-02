@@ -11,4 +11,4 @@ bootstrapApplication(AppComponent, appConfig)
         .catch((error) => console.warn('Service worker no registrado:', error));
     }
   })
-  .catch((error) => console.error('Error arrancando Tandem', error));
+  .catch((error) => console.error('Error arrancando Telar', error));

@@ -38,7 +38,7 @@ class Couple(models.Model):
 
 
 class User(AbstractUser):
-    """Usuario de Tandem. `display_name` es el nombre que ve el resto del espacio."""
+    """Usuario de Telar. `display_name` es el nombre que ve el resto del espacio."""
 
     couple = models.ForeignKey(
         Couple,

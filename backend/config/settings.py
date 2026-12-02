@@ -210,7 +210,7 @@ SESSION_COOKIE_SECURE = env_bool("DJANGO_SECURE_COOKIES", False)
 CSRF_COOKIE_SECURE = env_bool("DJANGO_SECURE_COOKIES", False)
 SECURE_SSL_REDIRECT = False
 
-# ── Tandem ───────────────────────────────────────────────────
+# ── Telar ───────────────────────────────────────────────────
 TANDEM_TIME_ZONE = os.getenv("TANDEM_TIME_ZONE", "Europe/Madrid")
 OCCURRENCE_HORIZON_DAYS = int(os.getenv("OCCURRENCE_HORIZON_DAYS", "365"))
 ALLOW_NEW_COUPLES = env_bool("ALLOW_NEW_COUPLES", False)

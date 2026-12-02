@@ -19,7 +19,7 @@ docker compose up -d
 docker compose ps
 
 echo
-echo "Tandem levantado en http://127.0.0.1:${TANDEM_PORT:-8088}"
+echo "Telar levantado en http://127.0.0.1:${TANDEM_PORT:-8088}"
 echo "Ahora crea el código de invitación inicial con:"
 echo "  ./scripts/initial_invite.sh"
 echo

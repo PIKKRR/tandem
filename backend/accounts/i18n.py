@@ -25,6 +25,6 @@ DEFAULT_NAMES = {
 
 
 def localized_name(language: str | None, name: str) -> str:
-    """Traduce solo los nombres de ejemplo creados por Tandem."""
+    """Traduce solo los nombres de ejemplo creados por Telar."""
 
     return DEFAULT_NAMES.get(name, name) if language == "en" else name

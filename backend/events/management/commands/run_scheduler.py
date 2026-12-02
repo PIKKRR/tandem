@@ -34,7 +34,7 @@ class Command(BaseCommand):
         once = options["once"]
         last_extend = None
 
-        self.stdout.write(self.style.SUCCESS("Scheduler de Tandem iniciado."))
+        self.stdout.write(self.style.SUCCESS("Scheduler de Telar iniciado."))
         while True:
             try:
                 expired = refresh_expired_snoozes()

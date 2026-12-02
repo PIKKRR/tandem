@@ -1,4 +1,4 @@
-# Arquitectura de Tandem
+# Arquitectura de Telar
 
 ## 1. Objetivo
 

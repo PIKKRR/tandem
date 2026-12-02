@@ -1,5 +1,5 @@
 [Unit]
-Description=Run Tandem backup every 6 hours
+Description=Run Telar backup every 6 hours
 
 [Timer]
 OnCalendar=*-*-* 00/6:17:00

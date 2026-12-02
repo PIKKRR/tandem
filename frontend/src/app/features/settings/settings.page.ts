@@ -290,7 +290,7 @@ export class SettingsPage implements OnInit {
 
   async installApp(): Promise<void> {
     const installed = await this.install.install();
-    if (installed) this.toast.show('Tandem instalada', 'success');
+    if (installed) this.toast.show('Telar instalada', 'success');
   }
 
   async logout(): Promise<void> {

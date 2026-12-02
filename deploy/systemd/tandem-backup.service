@@ -1,5 +1,5 @@
 [Unit]
-Description=Tandem backup (PostgreSQL + media + .env)
+Description=Telar backup (PostgreSQL + media + .env)
 Requires=docker.service
 RequiresMountsFor=/mnt/data
 After=docker.service network-online.target

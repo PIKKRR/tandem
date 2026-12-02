@@ -18,7 +18,7 @@ const EN: Record<string, string> = {
   'Crear lista de la compra': 'Create shopping list',
   'Añadir movimiento': 'Add transaction',
   'Saltar al contenido': 'Skip to content',
-  'Tandem, ir a la agenda': 'Tandem, go to agenda',
+  'Telar, ir a la agenda': 'Telar, go to agenda',
   'Navegación principal': 'Main navigation',
   'Abrir ajustes': 'Open settings',
   'Tema automático': 'Automatic theme',
@@ -45,7 +45,7 @@ const EN: Record<string, string> = {
   'Revisión en el centro de salud': 'Health centre appointment',
   'Cena compartida': 'Shared dinner',
   'Bienvenido de nuevo': 'Welcome back',
-  'Entrar en Tandem': 'Sign in to Tandem',
+  'Entrar en Telar': 'Sign in to Telar',
   'La agenda privada de los dos, siempre a mano.':
     'Your shared private agenda, always at hand.',
   'Usuario o email': 'Username or email',
@@ -72,7 +72,7 @@ const EN: Record<string, string> = {
   'Avisos push en vuestros móviles': 'Push notifications on your phones',
   'Cambios sincronizados al momento': 'Changes synced instantly',
   Invitación: 'Invitation',
-  'Unirme a Tandem': 'Join Tandem',
+  'Unirme a Telar': 'Join Telar',
   'Pide el código de 8 caracteres a la persona que ya tiene el espacio.':
     'Ask the person who already has the space for the 8-character code.',
   'Código de invitación': 'Invite code',
@@ -149,25 +149,25 @@ const EN: Record<string, string> = {
   'Activadas en este dispositivo': 'Enabled on this device',
   'No disponible en este navegador': 'Not available in this browser',
   'Procesando…': 'Processing…',
-  'En iPhone, instala primero Tandem en la pantalla de inicio y abre la app desde ahí. Las notificaciones web solo funcionan en modo app instalada (iOS 16.4 o superior) y sobre HTTPS.':
-    'On iPhone, first install Tandem from the Home Screen and open the app from there. Web notifications only work in installed app mode (iOS 16.4 or later) and over HTTPS.',
+  'En iPhone, instala primero Telar en la pantalla de inicio y abre la app desde ahí. Las notificaciones web solo funcionan en modo app instalada (iOS 16.4 o superior) y sobre HTTPS.':
+    'On iPhone, first install Telar from the Home Screen and open the app from there. Web notifications only work in installed app mode (iOS 16.4 or later) and over HTTPS.',
   'Has bloqueado las notificaciones. Actívalas desde los ajustes del navegador o del sistema para este sitio y vuelve a intentarlo.':
     'You have blocked notifications. Enable them for this site in your browser or system settings and try again.',
   'Activar notificaciones': 'Enable notifications',
   Probar: 'Test',
   'Desactivar en este dispositivo': 'Disable on this device',
-  'Instala Tandem en este dispositivo': 'Install Tandem on this device',
+  'Instala Telar en este dispositivo': 'Install Telar on this device',
   'Se abre a pantalla completa y las notificaciones funcionan mejor.':
     'Opens full screen and notifications work better.',
   Instalar: 'Install',
   'Para instalar en iPhone': 'To install on iPhone',
   'Abre esta página en Safari, toca Compartir y elige “Añadir a pantalla de inicio”.':
     'Open this page in Safari, tap Share and choose “Add to Home Screen”.',
-  'Tandem está instalada como app.': 'Tandem is installed as an app.',
+  'Telar está instalada como app.': 'Telar is installed as an app.',
   Cuenta: 'Account',
   'Sesión y seguridad de este dispositivo.': 'Session and security on this device.',
-  'Tandem guarda la sesión con un refresh token de larga duración para que no tengas que entrar cada vez. Al cerrar sesión se elimina de este dispositivo.':
-    'Tandem keeps you signed in with a long-lived refresh token so you do not have to sign in every time. Signing out removes it from this device.',
+  'Telar guarda la sesión con un refresh token de larga duración para que no tengas que entrar cada vez. Al cerrar sesión se elimina de este dispositivo.':
+    'Telar keeps you signed in with a long-lived refresh token so you do not have to sign in every time. Signing out removes it from this device.',
   'Cambiar contraseña': 'Change password',
   'Contraseña actual': 'Current password',
   'Nueva contraseña': 'New password',
@@ -175,7 +175,7 @@ const EN: Record<string, string> = {
   'Repetir nueva contraseña': 'Repeat new password',
   'Cambiando…': 'Changing…',
   'Cerrar sesión': 'Sign out',
-  'Tandem · Hecho para compartir': 'Tandem · Made for sharing',
+  'Telar · Hecho para compartir': 'Telar · Made for sharing',
   'La nueva contraseña no coincide en los dos campos.':
     'The new passwords do not match.',
   'Contraseña actualizada': 'Password updated',
@@ -201,7 +201,7 @@ const EN: Record<string, string> = {
   'No se pudieron activar los avisos.': 'Could not enable notifications.',
   'Notificaciones desactivadas en este dispositivo':
     'Notifications disabled on this device',
-  'Tandem instalada': 'Tandem installed',
+  'Telar instalada': 'Telar installed',
 
   // Agenda / calendario
   'Vuestra agenda': 'Your agenda',
@@ -679,8 +679,8 @@ const EN: Record<string, string> = {
   'Marca todos los productos antes de cerrar la compra.':
     'Check all products before closing the purchase.',
   'La compra todavía no está cerrada.': 'The purchase is not closed yet.',
-  'No hay conexión con Tandem. Revisa tu red.':
-    'No connection to Tandem. Check your network.',
+  'No hay conexión con Telar. Revisa tu red.':
+    'No connection to Telar. Check your network.',
   'Este evento se ha eliminado sin conexión.': 'This event was deleted offline.',
   'Este evento se sincronizará cuando vuelva la conexión.':
     'This event will sync when the connection returns.',

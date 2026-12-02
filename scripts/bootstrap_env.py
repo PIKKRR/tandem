@@ -1,4 +1,4 @@
-"""Genera un .env listo para Tandem.
+"""Genera un .env listo para Telar.
 
 Uso local (HTTP, sin Tailscale):
     python scripts/bootstrap_env.py --local
@@ -35,7 +35,7 @@ def main() -> None:
     parser.add_argument(
         "--hostname",
         default="localhost",
-        help="Nombre o IP por el que se abrirá Tandem (por defecto localhost)",
+        help="Nombre o IP por el que se abrirá Telar (por defecto localhost)",
     )
     parser.add_argument(
         "--port",

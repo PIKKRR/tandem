@@ -1,4 +1,4 @@
-/* Tandem · Service Worker (Workbox injectManifest) */
+/* Telar · Service Worker (Workbox injectManifest) */
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { CacheFirst, NetworkOnly, StaleWhileRevalidate } from 'workbox-strategies';
@@ -48,10 +48,10 @@ self.addEventListener('push', (event) => {
   try {
     payload = event.data ? event.data.json() : {};
   } catch {
-    payload = { title: 'Tandem', body: event.data ? event.data.text() : '' };
+    payload = { title: 'Telar', body: event.data ? event.data.text() : '' };
   }
 
-  const title = payload.title || 'Tandem';
+  const title = payload.title || 'Telar';
   const data = payload.data || {};
   const url = data.url || '/agenda';
   const occurrenceId = data.occurrenceId || data.occurrence_id || null;

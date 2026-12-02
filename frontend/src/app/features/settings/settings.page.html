@@ -264,7 +264,7 @@
 
     @if (push.state() === 'unsupported') {
       <p class="settings-note">
-        {{ 'En iPhone, instala primero Tandem en la pantalla de inicio y abre la app desde ahí. Las notificaciones web solo funcionan en modo app instalada (iOS 16.4 o superior) y sobre HTTPS.' | t }}
+        {{ 'En iPhone, instala primero Telar en la pantalla de inicio y abre la app desde ahí. Las notificaciones web solo funcionan en modo app instalada (iOS 16.4 o superior) y sobre HTTPS.' | t }}
       </p>
     }
     @if (push.state() === 'denied') {
@@ -294,7 +294,7 @@
     @if (install.canInstall()) {
       <div class="install-box">
         <div>
-          <strong>{{ 'Instala Tandem en este dispositivo' | t }}</strong>
+          <strong>{{ 'Instala Telar en este dispositivo' | t }}</strong>
           <p>{{ 'Se abre a pantalla completa y las notificaciones funcionan mejor.' | t }}</p>
         </div>
         <button class="btn btn--secondary btn--sm" type="button" (click)="installApp()">
@@ -312,7 +312,7 @@
       </div>
     } @else if (install.installed()) {
       <p class="settings-note settings-note--ok">
-        <app-icon name="check-circle" [size]="16" /> {{ 'Tandem está instalada como app.' | t }}
+        <app-icon name="check-circle" [size]="16" /> {{ 'Telar está instalada como app.' | t }}
       </p>
     }
   </section>
@@ -336,7 +336,7 @@
       </button>
     </div>
     <p class="settings-note">
-      {{ 'Tandem guarda la sesión con un refresh token de larga duración para que no tengas que entrar cada vez. Al cerrar sesión se elimina de este dispositivo.' | t }}
+      {{ 'Telar guarda la sesión con un refresh token de larga duración para que no tengas que entrar cada vez. Al cerrar sesión se elimina de este dispositivo.' | t }}
     </p>
 
     <form class="password-form" [formGroup]="passwordForm" (ngSubmit)="changePassword()">
@@ -390,7 +390,7 @@
   </section>
 
   <footer class="settings-footer">
-    <span>{{ 'Tandem · Hecho para compartir' | t }}</span>
+    <span>{{ 'Telar · Hecho para compartir' | t }}</span>
     <span>v1.0.0</span>
   </footer>
 </div>
