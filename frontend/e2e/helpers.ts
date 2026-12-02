@@ -43,7 +43,7 @@ export async function createEvent(
   if (options.type) {
     await page.getByRole('button', { name: options.type, exact: true }).click();
   }
-  await page.getByRole('button', { name: options.participants === 'me' ? 'Solo yo' : 'Ambos' }).click();
+  await page.getByRole('button', { name: options.participants === 'me' ? 'Solo yo' : 'Todos los miembros' }).click();
 
   await page.getByLabel('Fecha de inicio').fill(options.date ?? futureDate());
   if (options.time) {

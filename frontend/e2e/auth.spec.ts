@@ -5,7 +5,7 @@ import { ANTONIO, RAQUEL, login } from './helpers';
 test.describe('Autenticación', () => {
   test('Raquel entra, recuerda la sesión y puede cerrar sesión', async ({ page }) => {
     await login(page, RAQUEL);
-    await expect(page.getByText('Vuestra agenda')).toBeVisible();
+    await expect(page.getByText('La agenda compartida')).toBeVisible();
 
     await page.goto('/settings');
     await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();

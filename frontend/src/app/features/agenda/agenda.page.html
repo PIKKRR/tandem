@@ -1,7 +1,7 @@
 <div class="page">
   <header class="page-head">
     <div>
-      <p class="eyebrow">{{ 'Vuestra agenda' | t }}</p>
+      <p class="eyebrow">{{ 'La agenda compartida' | t }}</p>
       <h1>{{ 'Agenda' | t }}</h1>
       <p class="page-subtitle">
         @if (total() > 0) {
@@ -75,7 +75,7 @@
       [message]="
         filter() === 'snoozed'
           ? 'Cuando pospongas un aviso aparecerá en esta lista.'
-          : 'Crea una cita, una toma de medicación o un plan para los dos.'
+          : 'Crea una cita, una toma de medicación o un plan para todos.'
       "
     >
       <a class="btn btn--primary" routerLink="/events/new">

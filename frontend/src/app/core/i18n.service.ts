@@ -37,7 +37,7 @@ const EN: Record<string, string> = {
 
   // Login
   'Para todos': 'For everyone',
-  'Vuestro día a día, en sintonía.': 'Your everyday life, in sync.',
+  'La vida en común, en sintonía.': 'Shared life, in sync.',
   'Citas, medicación y planes compartidos. Cada uno con su estado, todos con la misma agenda.':
     'Appointments, medication and shared plans. Each person with their own status, everyone on the same agenda.',
   '2 pendientes': '2 pending',
@@ -46,8 +46,8 @@ const EN: Record<string, string> = {
   'Cena compartida': 'Shared dinner',
   'Bienvenido de nuevo': 'Welcome back',
   'Entrar en Telar': 'Sign in to Telar',
-  'La agenda privada de los dos, siempre a mano.':
-    'Your shared private agenda, always at hand.',
+  'La agenda privada de tu espacio, siempre a mano.':
+    'Your private space agenda, always at hand.',
   'Usuario o email': 'Username or email',
   'Escribe tu usuario.': 'Enter your username.',
   'Escribe tu contraseña.': 'Enter your password.',
@@ -69,7 +69,7 @@ const EN: Record<string, string> = {
   'Cuando alguien completa una cita o pospone un aviso, el resto lo ve al instante. Sin grupos, sin ruido y sin perder detalle.':
     'When someone completes an event or snoozes a reminder, everyone else sees it instantly. No noise, no lost details.',
   'Estados individuales dentro de cada evento': 'Individual status for each event',
-  'Avisos push en vuestros móviles': 'Push notifications on your phones',
+  'Avisos push en todos los móviles': 'Push notifications on every phone',
   'Cambios sincronizados al momento': 'Changes synced instantly',
   Invitación: 'Invitation',
   'Unirme a Telar': 'Join Telar',
@@ -204,7 +204,7 @@ const EN: Record<string, string> = {
   'Telar instalada': 'Telar installed',
 
   // Agenda / calendario
-  'Vuestra agenda': 'Your agenda',
+  'La agenda compartida': 'Shared agenda',
   evento: 'event',
   eventos: 'events',
   'Todo tranquilo por aquí': 'All quiet here',
@@ -221,7 +221,7 @@ const EN: Record<string, string> = {
   'No hay eventos aquí': 'No events here',
   'Cuando pospongas un aviso aparecerá en esta lista.':
     'When you snooze a reminder it will appear in this list.',
-  'Crea una cita, una toma de medicación o un plan para los dos.':
+  'Crea una cita, una toma de medicación o un plan para todos.':
     'Create an appointment, a medication dose or a plan for everyone.',
   'Crear el primero': 'Create the first one',
   'No hay eventos próximos': 'No upcoming events',
@@ -315,7 +315,7 @@ const EN: Record<string, string> = {
   Quién: 'Who',
   'Todos veréis el evento; cada uno marca su propio estado.':
     'Everyone sees the event; each person marks their own status.',
-  Ambos: 'Everyone',
+  'Todos los miembros': 'All members',
   'Solo yo': 'Only me',
   'Selecciona al menos a una persona.': 'Select at least one person.',
   'Elige al menos a una persona.': 'Choose at least one person.',
@@ -528,7 +528,7 @@ const EN: Record<string, string> = {
     'Add the first product below. Each line gets its own checkbox.',
   'Listas abiertas': 'Open lists',
   'No hay listas abiertas': 'No open lists',
-  'Crea una lista para el próximo súper. Podéis añadir productos y tacharlos entre los dos.':
+  'Crea una lista para el próximo súper. Podéis añadir productos y tacharlos entre todos.':
     'Create a list for the next shop. Add products and check them together.',
   lista: 'list',
   listas: 'lists',

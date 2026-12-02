@@ -79,7 +79,7 @@ test.describe('Eventos y estados compartidos', () => {
     await antonioContext.close();
   });
 
-  test('los cambios se reflejan en tiempo real entre los dos dispositivos', async ({
+  test('los cambios se reflejan en tiempo real entre dispositivos', async ({
     browser,
   }) => {
     const raquelContext = await browser.newContext();
@@ -114,7 +114,7 @@ test.describe('Eventos y estados compartidos', () => {
       .getByRole('button', { name: `Marcar como completado ${title}` })
       .click();
 
-    // Al completarse entre los dos desaparece de "Próximos" sin recargar.
+    // Al completarse desaparece de "Próximos" sin recargar.
     await expect(
       raquelPage.locator('app-occurrence-card').filter({ hasText: title }),
     ).toHaveCount(0, { timeout: 8_000 });
