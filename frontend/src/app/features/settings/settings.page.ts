@@ -6,6 +6,7 @@ import { apiErrorMessage } from '../../core/api.util';
 import { AuthService } from '../../core/auth.service';
 import { ConfirmService } from '../../core/confirm.service';
 import { EventService } from '../../core/event.service';
+import { AppLanguage, I18nService } from '../../core/i18n.service';
 import { InstallService } from '../../core/install.service';
 import { Couple } from '../../core/models';
 import { OfflineService } from '../../core/offline.service';
@@ -15,17 +16,19 @@ import { ThemePreference, ThemeService } from '../../core/theme.service';
 import { ToastService } from '../../core/toast.service';
 import { AvatarComponent } from '../../shared/avatar.component';
 import { IconComponent } from '../../shared/icon.component';
+import { TranslatePipe } from '../../shared/translate.pipe';
 
 @Component({
   selector: 'app-settings-page',
   standalone: true,
-  imports: [ReactiveFormsModule, IconComponent, AvatarComponent, RouterLink],
+  imports: [ReactiveFormsModule, IconComponent, AvatarComponent, RouterLink, TranslatePipe],
   templateUrl: './settings.page.html',
   styleUrl: './settings.page.css',
 })
 export class SettingsPage implements OnInit {
   readonly auth = inject(AuthService);
   readonly theme = inject(ThemeService);
+  readonly i18n = inject(I18nService);
   readonly push = inject(PushService);
   readonly install = inject(InstallService);
   readonly offline = inject(OfflineService);
@@ -48,6 +51,10 @@ export class SettingsPage implements OnInit {
     { value: 'auto', label: 'Auto', icon: 'monitor' },
     { value: 'light', label: 'Claro', icon: 'sun' },
     { value: 'dark', label: 'Oscuro', icon: 'moon' },
+  ];
+  readonly languages: { value: AppLanguage; label: string }[] = [
+    { value: 'es', label: 'Español' },
+    { value: 'en', label: 'English' },
   ];
   readonly timezones = [
     'Europe/Madrid',
@@ -78,7 +85,8 @@ export class SettingsPage implements OnInit {
       subscribed: 'Activadas en este dispositivo',
       working: 'Procesando…',
     };
-    return labels[this.push.state()];
+    this.i18n.language();
+    return this.i18n.t(labels[this.push.state()]);
   });
 
   readonly canEnablePush = computed(
@@ -104,6 +112,20 @@ export class SettingsPage implements OnInit {
 
   setTheme(preference: ThemePreference): void {
     this.theme.set(preference);
+  }
+
+  async changeLanguage(language: AppLanguage): Promise<void> {
+    if (this.i18n.language() === language) return;
+    const previous = this.i18n.language();
+    this.i18n.setLanguage(language);
+    try {
+      await this.auth.updateProfile({ language });
+      this.refreshService.bump();
+      this.toast.show('Idioma actualizado', 'success');
+    } catch (error) {
+      this.i18n.setLanguage(previous);
+      this.toast.show(apiErrorMessage(error, 'No se pudo cambiar el idioma.'), 'error');
+    }
   }
 
   async saveProfile(): Promise<void> {
@@ -225,7 +247,10 @@ export class SettingsPage implements OnInit {
         sent > 0 ? 'success' : 'error',
       );
     } catch (error) {
-      this.toast.show(apiErrorMessage(error, 'No se pudo enviar la prueba.'), 'error');
+      this.toast.show(
+        apiErrorMessage(error, this.i18n.t('No se pudo enviar la prueba.')),
+        'error',
+      );
     } finally {
       this.pushBusy.set(false);
     }
@@ -240,7 +265,7 @@ export class SettingsPage implements OnInit {
       this.toast.show('Código copiado', 'success');
       setTimeout(() => this.copied.set(false), 2000);
     } catch {
-      this.toast.show(`Código: ${code}`, 'info');
+      this.toast.show(this.i18n.t('Código: {code}', { code }), 'info');
     }
   }
 
@@ -274,7 +299,10 @@ export class SettingsPage implements OnInit {
       title: 'Cerrar sesión',
       message:
         pending > 0
-          ? `Tienes ${pending} cambio(s) sin sincronizar. Si cierras sesión ahora se perderán.`
+          ? this.i18n.t(
+              'Tienes {pending} cambio(s) sin sincronizar. Si cierras sesión ahora se perderán.',
+              { pending },
+            )
           : 'Tendrás que volver a introducir tus credenciales en este dispositivo.',
       confirmLabel: 'Cerrar sesión',
       danger: true,

@@ -30,6 +30,7 @@ import {
   toDateInput,
 } from '../../core/date.util';
 import { EventService } from '../../core/event.service';
+import { I18nService } from '../../core/i18n.service';
 import {
   EventKind,
   Occurrence,
@@ -38,6 +39,7 @@ import {
 import { RefreshService } from '../../core/refresh.service';
 import { IconComponent } from '../../shared/icon.component';
 import { OccurrenceCardComponent } from '../../shared/occurrence-card.component';
+import { TranslatePipe } from '../../shared/translate.pipe';
 
 type CalendarView = 'month' | 'week' | 'day';
 
@@ -60,7 +62,7 @@ const VIEWS: { value: CalendarView; label: string }[] = [
 @Component({
   selector: 'app-calendar-page',
   standalone: true,
-  imports: [RouterLink, IconComponent, OccurrenceCardComponent],
+  imports: [RouterLink, IconComponent, OccurrenceCardComponent, TranslatePipe],
   templateUrl: './calendar.page.html',
   styleUrl: './calendar.page.css',
 })
@@ -69,8 +71,14 @@ export class CalendarPage implements OnDestroy {
   private refreshService = inject(RefreshService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
+  private i18n = inject(I18nService);
 
   readonly view = signal<CalendarView>('month');
+  readonly weekdayHeaders = computed(() =>
+    this.i18n.language() === 'en'
+      ? ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+      : ['L', 'M', 'X', 'J', 'V', 'S', 'D'],
+  );
   readonly cursor = signal(new Date());
   readonly selected = signal(new Date());
   readonly occurrences = signal<Occurrence[]>([]);
@@ -79,6 +87,7 @@ export class CalendarPage implements OnDestroy {
   readonly views = VIEWS;
 
   readonly title = computed(() => {
+    this.i18n.language();
     const view = this.view();
     if (view === 'month') return formatMonthYear(this.cursor());
     if (view === 'day') return formatDateLong(this.cursor());
@@ -117,8 +126,14 @@ export class CalendarPage implements OnDestroy {
     this.occurrencesForDay(this.selected()),
   );
 
-  readonly selectedTitle = computed(() => dayHeading(this.selected()));
-  readonly selectedSubtitle = computed(() => formatDateLong(this.selected()));
+  readonly selectedTitle = computed(() => {
+    this.i18n.language();
+    return dayHeading(this.selected());
+  });
+  readonly selectedSubtitle = computed(() => {
+    this.i18n.language();
+    return formatDateLong(this.selected());
+  });
 
   private timer?: Subscription;
   private loadSequence = 0;

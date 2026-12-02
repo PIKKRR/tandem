@@ -168,19 +168,29 @@ def sync_and_schedule(event: Event) -> list[EventOccurrence]:
     return occurrences
 
 
-def event_created_payload(event: Event, actor) -> dict:
+def event_created_payload(event: Event, actor, language: str = "es") -> dict:
+    from accounts.i18n import tr
+
     tz = event_timezone(event)
     local = event.starts_at.astimezone(tz)
     if event.all_day:
-        when = f"el {local:%d/%m/%Y}"
+        when = tr(language, f"el {local:%d/%m/%Y}", f"on {local:%d/%m/%Y}")
     else:
-        when = f"el {local:%d/%m/%Y} a las {local:%H:%M}"
-    creator = getattr(actor, "name", None) or getattr(actor, "username", "Alguien")
+        when = tr(
+            language,
+            f"el {local:%d/%m/%Y} a las {local:%H:%M}",
+            f"on {local:%d/%m/%Y} at {local:%H:%M}",
+        )
+    creator = (
+        getattr(actor, "name", None)
+        or getattr(actor, "username", None)
+        or tr(language, "Alguien", "Someone")
+    )
     body = f"«{event.title}» · {when}"
     if event.location:
         body += f" · {event.location}"
     return {
-        "title": f"Nuevo evento de {creator}",
+        "title": tr(language, f"Nuevo evento de {creator}", f"New event from {creator}"),
         "body": body,
         "icon": settings.PUSH_ICON,
         "badge": settings.PUSH_BADGE,
@@ -192,7 +202,7 @@ def event_created_payload(event: Event, actor) -> dict:
 
 
 def notify_event_created(event_id: int, actor_id: int | None = None) -> int:
-    """Avisa por push al otro miembro de la pareja de que hay un evento nuevo."""
+    """Avisa por push al resto del espacio de que hay un evento nuevo."""
 
     from accounts.push import send_to_user
 
@@ -205,9 +215,13 @@ def notify_event_created(event_id: int, actor_id: int | None = None) -> int:
     if actor_id is not None:
         recipients = recipients.exclude(pk=actor_id)
 
-    payload = event_created_payload(event, event.created_by)
+    from accounts.i18n import user_language
+
     sent = 0
     for recipient in recipients:
+        payload = event_created_payload(
+            event, event.created_by, user_language(recipient)
+        )
         sent += send_to_user(recipient, payload)
     return sent
 
@@ -234,25 +248,45 @@ def schedule_event_created_notification(event_id: int, actor_id: int | None) -> 
 
 
 def occurrence_status_payload(
-    occurrence: EventOccurrence, actor, kind: str, until: datetime | None = None
+    occurrence: EventOccurrence,
+    actor,
+    kind: str,
+    until: datetime | None = None,
+    language: str = "es",
 ) -> dict:
+    from accounts.i18n import tr
     from accounts.push import notification_payload
 
     event = occurrence.event
     tz = event_timezone(event)
     local = occurrence.starts_at.astimezone(tz)
-    when = "todo el día" if event.all_day else f"{local:%d/%m} a las {local:%H:%M}"
-    who = getattr(actor, "name", None) or getattr(actor, "username", "Alguien")
+    if event.all_day:
+        when = tr(language, "todo el día", "all day")
+    else:
+        when = tr(
+            language,
+            f"{local:%d/%m} a las {local:%H:%M}",
+            f"{local:%d/%m} at {local:%H:%M}",
+        )
+    who = (
+        getattr(actor, "name", None)
+        or getattr(actor, "username", None)
+        or tr(language, "Alguien", "Someone")
+    )
     if kind == "completed":
-        body = f"{who} la ha completado · {when}"
+        body = tr(language, f"{who} la ha completado", f"{who} completed it")
+        body += f" · {when}"
         action = "complete"
     else:
         until_local = until.astimezone(tz) if until else None
-        body = (
-            f"{who} la ha pospuesto hasta el {until_local:%d/%m a las %H:%M}"
-            if until_local
-            else f"{who} la ha pospuesto"
-        )
+        if until_local:
+            body = tr(
+                language,
+                f"{who} la ha pospuesto hasta el {until_local:%d/%m a las %H:%M}",
+                f"{who} snoozed it until {until_local:%d/%m at %H:%M}",
+            )
+        else:
+            body = tr(language, f"{who} la ha pospuesto", f"{who} snoozed it")
         action = "snooze"
     return notification_payload(
         title=event.title,
@@ -261,6 +295,7 @@ def occurrence_status_payload(
         occurrence_id=occurrence.id,
         event_id=event.id,
         tag=f"occ-{occurrence.id}-status",
+        language=language,
     )
 
 
@@ -298,9 +333,13 @@ def notify_occurrence_status(
     if not recipients:
         return 0
 
-    payload = occurrence_status_payload(occurrence, actor, kind, until)
+    from accounts.i18n import user_language
+
     sent = 0
     for recipient in recipients:
+        payload = occurrence_status_payload(
+            occurrence, actor, kind, until, user_language(recipient)
+        )
         sent += send_to_user(recipient, payload)
     return sent
 
@@ -477,15 +516,26 @@ def refresh_expired_snoozes(now: datetime | None = None) -> int:
 
 
 def pending_delivery_payload(delivery: ReminderDelivery) -> dict:
+    from accounts.i18n import tr, user_language
     from accounts.push import notification_payload
 
     occurrence = delivery.occurrence
     event = occurrence.event
+    language = user_language(delivery.user)
     tz = event_timezone(event)
     local_time = occurrence.starts_at.astimezone(tz)
-    type_label = dict(EventType.choices).get(event.type, "Evento")
-    when = local_time.strftime("%H:%M") if not event.all_day else "todo el día"
-    prefix = "Pospuesto · " if delivery.is_snooze else ""
+    type_labels = {
+        EventType.MEDICATION: tr(language, "Medicamento", "Medication"),
+        EventType.APPOINTMENT: tr(language, "Cita", "Appointment"),
+        EventType.OTHER: tr(language, "Otro", "Other"),
+    }
+    type_label = type_labels.get(event.type, tr(language, "Evento", "Event"))
+    when = (
+        local_time.strftime("%H:%M")
+        if not event.all_day
+        else tr(language, "todo el día", "all day")
+    )
+    prefix = tr(language, "Pospuesto · ", "Snoozed · ") if delivery.is_snooze else ""
     body = f"{prefix}{type_label} · {when}"
     if event.location:
         body += f" · {event.location}"
@@ -496,6 +546,7 @@ def pending_delivery_payload(delivery: ReminderDelivery) -> dict:
         occurrence_id=occurrence.id,
         event_id=event.id,
         tag=f"occ-{occurrence.id}-{delivery.user_id}",
+        language=language,
     )
 
 

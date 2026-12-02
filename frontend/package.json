@@ -2,7 +2,7 @@
   "name": "tandem-frontend",
   "version": "1.0.0",
   "private": true,
-  "description": "PWA Tandem · agenda compartida para dos",
+  "description": "PWA Tandem · agenda, gastos y compra compartidos para el hogar",
   "scripts": {
     "ng": "ng",
     "start": "ng serve --proxy-config proxy.conf.json",

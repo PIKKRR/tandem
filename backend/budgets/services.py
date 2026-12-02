@@ -24,27 +24,47 @@ def ensure_default_tags(couple) -> None:
         )
 
 
-def budget_transaction_payload(transaction, actor) -> dict:
+def budget_transaction_payload(transaction, actor, language: str = "es") -> dict:
+    from accounts.i18n import localized_name, tr
     from accounts.push import notification_payload
 
-    who = getattr(actor, "name", None) or getattr(actor, "username", "Alguien")
-    kind = "gasto" if transaction.kind == "expense" else "ingreso"
-    amount = f"{transaction.amount:.2f}".replace(".", ",")
-    body = f"{who} ha añadido un {kind} de {amount} €"
+    who = (
+        getattr(actor, "name", None)
+        or getattr(actor, "username", None)
+        or tr(language, "Alguien", "Someone")
+    )
+    kind = tr(
+        language,
+        "gasto" if transaction.kind == "expense" else "ingreso",
+        "expense" if transaction.kind == "expense" else "income",
+    )
+    amount = f"{transaction.amount:.2f}"
+    if language != "en":
+        amount = amount.replace(".", ",")
+    body = tr(
+        language,
+        f"{who} ha añadido un {kind} de {amount} €",
+        f"{who} added an {kind} of €{amount}",
+    )
     if transaction.description:
         body += f" · {transaction.description}"
-    body += f" · {transaction.tag.name}"
+    body += f" · {localized_name(language, transaction.tag.name)}"
     return notification_payload(
-        title=f"Nuevo {kind} en {transaction.account.name}",
+        title=tr(
+            language,
+            f"Nuevo {kind} en {transaction.account.name}",
+            f"New {kind} in {localized_name(language, transaction.account.name)}",
+        ),
         body=body,
         url=f"/gastos?account={transaction.account_id}",
         tag=f"budget-{transaction.id}",
         actions=[],
+        language=language,
     )
 
 
 def notify_budget_transaction(transaction_id: int, actor_id: int | None = None) -> int:
-    """Avisa al otro miembro de un ingreso o gasto nuevo."""
+    """Avisa al resto de miembros de un ingreso o gasto nuevo."""
 
     from accounts.push import send_to_user
     from budgets.models import BudgetTransaction
@@ -61,11 +81,15 @@ def notify_budget_transaction(transaction_id: int, actor_id: int | None = None) 
     if actor_id is not None:
         recipients = recipients.exclude(pk=actor_id)
 
-    payload = budget_transaction_payload(
-        budget_transaction, budget_transaction.created_by
-    )
+    from accounts.i18n import user_language
+
     sent = 0
     for recipient in recipients:
+        payload = budget_transaction_payload(
+            budget_transaction,
+            budget_transaction.created_by,
+            user_language(recipient),
+        )
         sent += send_to_user(recipient, payload)
     return sent
 

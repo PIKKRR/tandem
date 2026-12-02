@@ -1,16 +1,17 @@
 import { Component, input } from '@angular/core';
 
 import { IconComponent } from './icon.component';
+import { TranslatePipe } from './translate.pipe';
 
 @Component({
   selector: 'app-empty-state',
   standalone: true,
-  imports: [IconComponent],
+  imports: [IconComponent, TranslatePipe],
   template: `
     <div class="empty-state">
       <span class="empty-icon"><app-icon [name]="icon()" [size]="30" /></span>
-      <h2>{{ title() }}</h2>
-      <p>{{ message() }}</p>
+      <h2>{{ title() | t }}</h2>
+      <p>{{ message() | t }}</p>
       <ng-content />
     </div>
   `,

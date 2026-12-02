@@ -8,6 +8,7 @@ import {
   provideAppInitializer,
 } from '@angular/core';
 import {
+  TitleStrategy,
   provideRouter,
   withComponentInputBinding,
   withInMemoryScrolling,
@@ -16,6 +17,7 @@ import {
 
 import { AuthService } from './core/auth.service';
 import { authInterceptor } from './core/auth.interceptor';
+import { TranslatedTitleStrategy } from './core/translated-title.strategy';
 import { routes } from './app.routes';
 
 registerLocaleData(localeEs, 'es-ES');
@@ -30,6 +32,7 @@ export const appConfig: ApplicationConfig = {
       withViewTransitions(),
     ),
     provideHttpClient(withInterceptors([authInterceptor])),
+    { provide: TitleStrategy, useClass: TranslatedTitleStrategy },
     provideAppInitializer(() => inject(AuthService).bootstrap()),
   ],
 };

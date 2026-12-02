@@ -11,6 +11,7 @@ import {
   reminderText,
 } from '../../core/date.util';
 import { EventService } from '../../core/event.service';
+import { I18nService } from '../../core/i18n.service';
 import {
   EventSeries,
   Occurrence,
@@ -24,6 +25,7 @@ import { AvatarComponent } from '../../shared/avatar.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { IconComponent } from '../../shared/icon.component';
 import { OccurrenceCardComponent } from '../../shared/occurrence-card.component';
+import { TranslatePipe } from '../../shared/translate.pipe';
 
 @Component({
   selector: 'app-event-detail-page',
@@ -34,6 +36,7 @@ import { OccurrenceCardComponent } from '../../shared/occurrence-card.component'
     AvatarComponent,
     OccurrenceCardComponent,
     EmptyStateComponent,
+    TranslatePipe,
   ],
   templateUrl: './event-detail.page.html',
   styleUrl: './event-detail.page.css',
@@ -45,6 +48,7 @@ export class EventDetailPage implements OnInit {
   private refreshService = inject(RefreshService);
   private toast = inject(ToastService);
   private confirm = inject(ConfirmService);
+  private i18n = inject(I18nService);
 
   readonly event = signal<EventSeries | null>(null);
   readonly occurrences = signal<Occurrence[]>([]);
@@ -63,6 +67,7 @@ export class EventDetailPage implements OnInit {
       .slice(0, 12);
   });
   readonly recurrenceLabel = computed(() => {
+    this.i18n.language();
     const event = this.event();
     if (!event) return '';
     return recurrenceDescription(

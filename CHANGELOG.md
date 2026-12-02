@@ -2,6 +2,40 @@
 
 Todas las cambios relevantes de Tandem. Formato basado en Keep a Changelog.
 
+## [2026-12-02]
+
+### Añadido — Multiusuario sin límite
+
+- Se ha eliminado el límite de dos personas por espacio. Ahora pueden unirse tantas personas como se quiera con el mismo código de invitación.
+- La agenda, los estados individuales, los avisos push, los gastos y la compra funcionan con cualquier número de participantes.
+- El espacio compartido se presenta como «Nuestro espacio», sin referencias a una pareja.
+
+### Añadido — Invitación inicial de un solo uso
+
+- Nuevo comando `create_initial_invite` para preparar un espacio vacío y generar un código de invitación de un solo uso.
+- Scripts de despliegue `scripts/initial_invite.sh` y `scripts/initial_invite.ps1`.
+- Al registrar la primera persona, el código se renueva automáticamente y el nuevo código de Ajustes queda disponible para invitar a más personas.
+
+### Añadido — Español e inglés
+
+- Selector de idioma en **Ajustes → Idioma**, guardado en el perfil de cada persona.
+- Interfaz completa traducida al inglés: agenda, calendario, eventos, gastos, compra, ajustes, autenticación y componentes compartidos.
+- Fechas, horas, recurrencias y recordatorios adaptados al idioma.
+- Notificaciones push generadas en el idioma de cada destinatario.
+- Selector rápido de idioma en las pantallas de entrar y registrarse.
+
+### Añadido — Despliegue limpio
+
+- Nuevo `README.md` bilingüe, paso a paso, pensado para instalar Tandem en cualquier mini PC u homelab.
+- `.env.example` genérico y sin datos de ejemplo.
+- `scripts/bootstrap_env.py` genera secretos y claves VAPID para una instalación nueva, con modo local y modo Tailscale.
+- El arranque ya no ejecuta ningún seeder ni crea usuarios, eventos, compras o cuentas de ejemplo.
+
+### Eliminado
+
+- Comando `seed_demo` y variables `SEED_*`: el repositorio queda limpio de usuarios, eventos, compras y movimientos de ejemplo.
+- Límite de dos miembros y textos que asumían una pareja.
+
 ## [2026-11-29]
 
 ### Añadido — Compra compartida

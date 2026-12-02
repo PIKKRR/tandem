@@ -1,4 +1,12 @@
-const locale = 'es-ES';
+let locale = 'es-ES';
+
+export function setDateLocale(value: string): void {
+  locale = value;
+}
+
+export function isEnglish(): boolean {
+  return locale.toLowerCase().startsWith('en');
+}
 
 export function parseDate(value: string | Date): Date {
   return value instanceof Date ? value : new Date(value);
@@ -108,9 +116,9 @@ export function dayHeading(value: Date): string {
   const today = startOfDay(new Date());
   const target = startOfDay(value);
   const diff = Math.round((target.getTime() - today.getTime()) / 86_400_000);
-  if (diff === 0) return 'Hoy';
-  if (diff === 1) return 'Mañana';
-  if (diff === -1) return 'Ayer';
+  if (diff === 0) return isEnglish() ? 'Today' : 'Hoy';
+  if (diff === 1) return isEnglish() ? 'Tomorrow' : 'Mañana';
+  if (diff === -1) return isEnglish() ? 'Yesterday' : 'Ayer';
   return capitalizeFirst(formatWeekdayLong(value));
 }
 
@@ -148,7 +156,9 @@ export function fromDateInput(value: string, end = false): string {
 
 export function formatSnooze(until: string | null): string {
   if (!until) return '';
-  return `Pospuesto hasta las ${formatTime(until)}`;
+  return isEnglish()
+    ? `Snoozed until ${formatTime(until)}`
+    : `Pospuesto hasta las ${formatTime(until)}`;
 }
 
 export function recurrenceDescription(
@@ -157,50 +167,80 @@ export function recurrenceDescription(
   weekdays: number[],
   endDate: string | null,
 ): string {
-  const dayNames = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+  const english = isEnglish();
+  const dayNames = english
+    ? ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+    : ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
   let text = '';
   switch (recurrence) {
     case 'daily':
-      text = interval > 1 ? `Cada ${interval} días` : 'Todos los días';
+      text =
+        interval > 1
+          ? english
+            ? `Every ${interval} days`
+            : `Cada ${interval} días`
+          : english
+            ? 'Every day'
+            : 'Todos los días';
       break;
     case 'weekly':
       text =
         weekdays.length > 0
-          ? `Cada semana: ${weekdays.map((day) => dayNames[day]).join(', ')}`
-          : 'Cada semana';
+          ? `${english ? 'Every week' : 'Cada semana'}: ${weekdays
+              .map((day) => dayNames[day])
+              .join(', ')}`
+          : english
+            ? 'Every week'
+            : 'Cada semana';
       break;
     case 'monthly':
-      text = 'Cada mes';
+      text = english ? 'Every month' : 'Cada mes';
       break;
     case 'yearly':
-      text = 'Cada año';
+      text = english ? 'Every year' : 'Cada año';
       break;
     default:
-      return 'No se repite';
+      return english ? 'Does not repeat' : 'No se repite';
   }
   if (endDate) {
-    text += ` · hasta ${new Intl.DateTimeFormat(locale, {
+    const date = new Intl.DateTimeFormat(locale, {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
-    }).format(new Date(`${endDate}T12:00:00`))}`;
+    }).format(new Date(`${endDate}T12:00:00`));
+    text += english ? ` · until ${date}` : ` · hasta ${date}`;
   }
   return text;
 }
 
 export function reminderText(offset: number, atTime: string | null): string {
+  const english = isEnglish();
   let text = '';
-  if (offset === 0) text = 'A la hora';
+  if (offset === 0) text = english ? 'At the time' : 'A la hora';
   else if (offset % 1440 === 0) {
     const days = offset / 1440;
-    text = days === 1 ? '1 día antes' : `${days} días antes`;
+    text = english
+      ? days === 1
+        ? '1 day before'
+        : `${days} days before`
+      : days === 1
+        ? '1 día antes'
+        : `${days} días antes`;
   } else if (offset % 60 === 0) {
     const hours = offset / 60;
-    text = hours === 1 ? '1 hora antes' : `${hours} horas antes`;
+    text = english
+      ? hours === 1
+        ? '1 hour before'
+        : `${hours} hours before`
+      : hours === 1
+        ? '1 hora antes'
+        : `${hours} horas antes`;
   } else {
-    text = `${offset} min antes`;
+    text = english ? `${offset} min before` : `${offset} min antes`;
   }
-  if (atTime) text += ` a las ${atTime.slice(0, 5)}`;
+  if (atTime) {
+    text += english ? ` at ${atTime.slice(0, 5)}` : ` a las ${atTime.slice(0, 5)}`;
+  }
   return text;
 }
 

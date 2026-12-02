@@ -23,6 +23,7 @@ export interface CoupleSummary {
 
 export interface Me extends UserSummary {
   email: string;
+  language: 'es' | 'en';
   push_enabled: boolean;
   couple: CoupleSummary | null;
   is_staff: boolean;
@@ -277,6 +278,7 @@ export interface LoginPayload {
 export interface RegisterPayload extends LoginPayload {
   display_name: string;
   invite_code: string;
+  language?: 'es' | 'en';
 }
 
 export interface RealtimeEvent {

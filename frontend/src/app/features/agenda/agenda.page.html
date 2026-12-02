@@ -1,21 +1,21 @@
 <div class="page">
   <header class="page-head">
     <div>
-      <p class="eyebrow">Vuestra agenda</p>
-      <h1>Agenda</h1>
+      <p class="eyebrow">{{ 'Vuestra agenda' | t }}</p>
+      <h1>{{ 'Agenda' | t }}</h1>
       <p class="page-subtitle">
         @if (total() > 0) {
-          {{ total() }} {{ total() === 1 ? 'evento' : 'eventos' }} · {{ filterLabel() }}
+          {{ total() }} {{ (total() === 1 ? 'evento' : 'eventos') | t }} · {{ filterLabel() | t }}
         } @else {
-          Todo tranquilo por aquí
+          {{ 'Todo tranquilo por aquí' | t }}
         }
         @if (!offline.online()) {
           <span class="offline-status">
             <app-icon name="wifi-off" [size]="12" />
-            Sin conexión
+            {{ 'Sin conexión' | t }}
           </span>
         } @else if (realtime.connected()) {
-          <span class="live"><span class="live-dot"></span> En directo</span>
+          <span class="live"><span class="live-dot"></span> {{ 'En directo' | t }}</span>
         }
       </p>
     </div>
@@ -24,20 +24,20 @@
         class="btn btn--secondary btn--icon-mobile"
         type="button"
         [disabled]="refreshing()"
-        aria-label="Actualizar agenda"
+        [attr.aria-label]="'Actualizar agenda' | t"
         (click)="load()"
       >
         <app-icon name="refresh" [size]="18" />
-        <span class="desktop-only">Actualizar</span>
+        <span class="desktop-only">{{ 'Actualizar' | t }}</span>
       </button>
       <a class="btn btn--primary" routerLink="/events/new">
         <app-icon name="plus" [size]="18" />
-        Nuevo evento
+        {{ 'Nuevo evento' | t }}
       </a>
     </div>
   </header>
 
-  <div class="filter-bar" role="tablist" aria-label="Filtrar agenda">
+  <div class="filter-bar" role="tablist" [attr.aria-label]="'Filtrar agenda' | t">
     @for (item of filters; track item.value) {
       <button
         type="button"
@@ -48,13 +48,13 @@
         (click)="selectFilter(item.value)"
       >
         <app-icon [name]="item.icon" [size]="15" />
-        {{ item.label }}
+        {{ item.label | t }}
       </button>
     }
   </div>
 
   @if (loading()) {
-    <div class="agenda-list" aria-busy="true" aria-label="Cargando agenda">
+    <div class="agenda-list" aria-busy="true" [attr.aria-label]="'Cargando agenda' | t">
       @for (item of [1, 2, 3]; track item) {
         <div class="skeleton-card">
           <span class="skeleton skeleton--time"></span>
@@ -65,8 +65,8 @@
   } @else if (error()) {
     <div class="error-state">
       <app-icon name="wifi-off" [size]="28" />
-      <p>{{ error() }}</p>
-      <button class="btn btn--secondary" type="button" (click)="load()">Reintentar</button>
+      <p>{{ error() | t }}</p>
+      <button class="btn btn--secondary" type="button" (click)="load()">{{ 'Reintentar' | t }}</button>
     </div>
   } @else if (groups().length === 0) {
     <app-empty-state
@@ -80,7 +80,7 @@
     >
       <a class="btn btn--primary" routerLink="/events/new">
         <app-icon name="plus" [size]="18" />
-        Crear el primero
+        {{ 'Crear el primero' | t }}
       </a>
     </app-empty-state>
   } @else {

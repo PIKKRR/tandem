@@ -1,9 +1,9 @@
 <div class="page calendar-page">
   <header class="page-head">
     <div>
-      <p class="eyebrow">Vista general</p>
-      <h1>Calendario</h1>
-      <p class="page-subtitle">Toca un día para ver el detalle y añadir planes.</p>
+      <p class="eyebrow">{{ 'Vista general' | t }}</p>
+      <h1>{{ 'Calendario' | t }}</h1>
+      <p class="page-subtitle">{{ 'Toca un día para ver el detalle y añadir planes.' | t }}</p>
     </div>
     <div class="page-actions">
       <a
@@ -12,23 +12,23 @@
         [queryParams]="{ date: selectedDate() }"
       >
         <app-icon name="plus" [size]="18" />
-        Nuevo evento
+        {{ 'Nuevo evento' | t }}
       </a>
     </div>
   </header>
 
   <div class="calendar-toolbar">
     <div class="calendar-nav">
-      <button class="icon-btn" type="button" aria-label="Periodo anterior" (click)="shift(-1)">
+      <button class="icon-btn" type="button" [attr.aria-label]="'Periodo anterior' | t" (click)="shift(-1)">
         <app-icon name="chevron-left" [size]="20" />
       </button>
-      <button class="today-btn" type="button" (click)="goToday()">Hoy</button>
-      <button class="icon-btn" type="button" aria-label="Periodo siguiente" (click)="shift(1)">
+      <button class="today-btn" type="button" (click)="goToday()">{{ 'Hoy' | t }}</button>
+      <button class="icon-btn" type="button" [attr.aria-label]="'Periodo siguiente' | t" (click)="shift(1)">
         <app-icon name="chevron-right" [size]="20" />
       </button>
       <h2>{{ title() }}</h2>
     </div>
-    <div class="segmented" role="tablist" aria-label="Vista del calendario">
+    <div class="segmented" role="tablist" [attr.aria-label]="'Vista del calendario' | t">
       @for (item of views; track item.value) {
         <button
           type="button"
@@ -38,7 +38,7 @@
           [attr.aria-selected]="view() === item.value"
           (click)="setView(item.value)"
         >
-          {{ item.label }}
+          {{ item.label | t }}
         </button>
       }
     </div>
@@ -47,8 +47,8 @@
   @if (error()) {
     <div class="error-banner" role="alert">
       <app-icon name="wifi-off" [size]="17" />
-      {{ error() }}
-      <button class="btn btn--ghost btn--sm" type="button" (click)="load()">Reintentar</button>
+      {{ error() | t }}
+      <button class="btn btn--ghost btn--sm" type="button" (click)="load()">{{ 'Reintentar' | t }}</button>
     </div>
   }
 
@@ -56,7 +56,7 @@
     <div class="month-layout">
       <section class="month-card" [attr.aria-busy]="loading()">
         <div class="weekday-row" aria-hidden="true">
-          @for (day of ['L', 'M', 'X', 'J', 'V', 'S', 'D']; track day) {
+          @for (day of weekdayHeaders(); track $index) {
             <span>{{ day }}</span>
           }
         </div>
@@ -96,21 +96,21 @@
             <h2>{{ selectedSubtitle() }}</h2>
           </div>
           <button class="btn btn--ghost btn--sm" type="button" (click)="openDay(selected())">
-            Ver día
+            {{ 'Ver día' | t }}
           </button>
         </header>
 
         @if (selectedOccurrences().length === 0) {
           <div class="panel-empty">
             <app-icon name="calendar" [size]="26" />
-            <p>No hay nada este día.</p>
+            <p>{{ 'No hay nada este día.' | t }}</p>
             <a
               class="btn btn--secondary btn--sm"
               [routerLink]="['/events/new']"
               [queryParams]="{ date: selectedDate() }"
             >
               <app-icon name="plus" [size]="15" />
-              Añadir algo
+              {{ 'Añadir algo' | t }}
             </a>
           </div>
         } @else {
@@ -158,18 +158,18 @@
           [queryParams]="{ date: selectedDate() }"
         >
           <app-icon name="plus" [size]="15" />
-          Añadir
+          {{ 'Añadir' | t }}
         </a>
       </header>
       @if (selectedOccurrences().length === 0) {
         <div class="panel-empty">
           <app-icon name="calendar" [size]="30" />
-          <p>Este día está libre.</p>
+          <p>{{ 'Este día está libre.' | t }}</p>
           <a
             class="btn btn--primary btn--sm"
             [routerLink]="['/events/new']"
             [queryParams]="{ date: selectedDate() }"
-            >Crear un evento</a
+            >{{ 'Crear un evento' | t }}</a
           >
         </div>
       } @else {

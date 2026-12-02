@@ -14,6 +14,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { apiErrorMessage } from '../../core/api.util';
 import { BudgetService } from '../../core/budget.service';
 import { ConfirmService } from '../../core/confirm.service';
+import { I18nService } from '../../core/i18n.service';
 import { toDateInput } from '../../core/date.util';
 import {
   BudgetAccount,
@@ -29,6 +30,7 @@ import { ShoppingService } from '../../core/shopping.service';
 import { ToastService } from '../../core/toast.service';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { IconComponent } from '../../shared/icon.component';
+import { TranslatePipe } from '../../shared/translate.pipe';
 
 const COLORS = ['#FF9F0A', '#0A84FF', '#BF5AF2', '#30D158', '#FF375F', '#8E8E93', '#64D2FF'];
 
@@ -40,12 +42,14 @@ const COLORS = ['#FF9F0A', '#0A84FF', '#BF5AF2', '#30D158', '#FF375F', '#8E8E93'
     ReactiveFormsModule,
     IconComponent,
     EmptyStateComponent,
+    TranslatePipe,
   ],
   templateUrl: './shopping.page.html',
   styleUrl: './shopping.page.css',
 })
 export class ShoppingPage implements OnInit {
   private shopping = inject(ShoppingService);
+  private i18n = inject(I18nService);
   private budget = inject(BudgetService);
   private refreshService = inject(RefreshService);
   private quickAdd = inject(QuickAddService);
@@ -373,7 +377,9 @@ export class ShoppingPage implements OnInit {
   async deleteSupermarket(supermarket: Supermarket): Promise<void> {
     const confirmed = await this.confirm.ask({
       title: 'Eliminar supermercado',
-      message: `¿Borrar «${supermarket.name}»? No se puede borrar si tiene listas.`,
+      message: this.i18n.t('¿Borrar «{name}»? No se puede borrar si tiene listas.', {
+        name: supermarket.name,
+      }),
       confirmLabel: 'Eliminar',
       danger: true,
     });
@@ -453,7 +459,7 @@ export class ShoppingPage implements OnInit {
   async deleteTemplate(template: ShoppingTemplate): Promise<void> {
     const confirmed = await this.confirm.ask({
       title: 'Eliminar plantilla',
-      message: `¿Borrar la plantilla «${template.name}»?`,
+      message: this.i18n.t('¿Borrar la plantilla «{name}»?', { name: template.name }),
       confirmLabel: 'Eliminar',
       danger: true,
     });
@@ -529,7 +535,7 @@ export class ShoppingPage implements OnInit {
   async deleteItem(item: ShoppingItem): Promise<void> {
     const confirmed = await this.confirm.ask({
       title: 'Quitar producto',
-      message: `¿Quitar «${item.text}» de la lista?`,
+      message: this.i18n.t('¿Quitar «{text}» de la lista?', { text: item.text }),
       confirmLabel: 'Quitar',
       danger: true,
     });
@@ -652,14 +658,14 @@ export class ShoppingPage implements OnInit {
 
   formatMoney(value: string | number | null): string {
     const amount = Number(value ?? 0);
-    return new Intl.NumberFormat('es-ES', {
+    return new Intl.NumberFormat(this.i18n.locale(), {
       style: 'currency',
       currency: 'EUR',
     }).format(Number.isFinite(amount) ? amount : 0);
   }
 
   formatDate(value: string): string {
-    return new Intl.DateTimeFormat('es-ES', {
+    return new Intl.DateTimeFormat(this.i18n.locale(), {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
@@ -671,8 +677,30 @@ export class ShoppingPage implements OnInit {
     return Math.round((list.checked_count / list.item_count) * 100);
   }
 
+  get templateProductsPlaceholder(): string {
+    return this.i18n.t('Leche, pan, huevos, fruta');
+  }
+
   itemProgress(list: ShoppingList): string {
-    return `${list.checked_count} de ${list.item_count} productos`;
+    if (this.i18n.language() === 'en') {
+      const noun = list.item_count === 1 ? 'product' : 'products';
+      return `${list.checked_count} of ${list.item_count} ${noun}`;
+    }
+    const noun = list.item_count === 1 ? 'producto' : 'productos';
+    return `${list.checked_count} de ${list.item_count} ${noun}`;
+  }
+
+  itemToggleLabel(item: ShoppingItem): string {
+    const verb = this.i18n.t(item.checked ? 'Desmarcar' : 'Marcar');
+    return `${verb} ${item.text}`;
+  }
+
+  itemProductLabel(item: ShoppingItem): string {
+    return `${this.i18n.t('Producto')} ${item.text}`;
+  }
+
+  itemRemoveLabel(item: ShoppingItem): string {
+    return `${this.i18n.t('Quitar')} ${item.text}`;
   }
 
   onListPointerDown(event: PointerEvent, list: ShoppingList): void {

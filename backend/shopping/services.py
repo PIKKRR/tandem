@@ -28,9 +28,12 @@ def ensure_default_supermarkets(couple) -> None:
         )
 
 
-def list_label(shopping_list) -> str:
+def list_label(shopping_list, language: str = "es") -> str:
+    from accounts.i18n import localized_name
+
+    connector = "on" if language == "en" else "del"
     return (
-        f"{shopping_list.supermarket.name} del "
+        f"{localized_name(language, shopping_list.supermarket.name)} {connector} "
         f"{shopping_list.shopping_date:%d/%m/%Y}"
     )
 
@@ -44,7 +47,9 @@ def _recipients(shopping_list, actor_id: int | None):
     return queryset
 
 
-def _payload(title: str, body: str, url: str, tag: str) -> dict:
+def _payload(
+    title: str, body: str, url: str, tag: str, language: str = "es"
+) -> dict:
     from accounts.push import notification_payload
 
     return notification_payload(
@@ -53,6 +58,7 @@ def _payload(title: str, body: str, url: str, tag: str) -> dict:
         url=url,
         tag=tag,
         actions=[],
+        language=language,
     )
 
 
@@ -66,17 +72,30 @@ def notify_shopping_list_created(list_id: int, actor_id: int | None = None) -> i
         ).get(pk=list_id)
     except ShoppingList.DoesNotExist:
         return 0
+    from accounts.i18n import tr, user_language
+
     actor = shopping_list.created_by
-    who = getattr(actor, "name", None) or getattr(actor, "username", "Alguien")
-    payload = _payload(
-        "Nueva lista de la compra",
-        f"{who} ha creado la lista de {list_label(shopping_list)}",
-        f"/compra/{shopping_list.id}",
-        f"shopping-created-{shopping_list.id}",
-    )
-    return sum(
-        send_to_user(user, payload) for user in _recipients(shopping_list, actor_id)
-    )
+    sent = 0
+    for recipient in _recipients(shopping_list, actor_id):
+        language = user_language(recipient)
+        who = (
+            getattr(actor, "name", None)
+            or getattr(actor, "username", None)
+            or tr(language, "Alguien", "Someone")
+        )
+        payload = _payload(
+            tr(language, "Nueva lista de la compra", "New shopping list"),
+            tr(
+                language,
+                f"{who} ha creado la lista de {list_label(shopping_list, language)}",
+                f"{who} created {list_label(shopping_list, language)}",
+            ),
+            f"/compra/{shopping_list.id}",
+            f"shopping-created-{shopping_list.id}",
+            language,
+        )
+        sent += send_to_user(recipient, payload)
+    return sent
 
 
 def notify_shopping_list_edited(list_id: int, actor_id: int | None = None) -> int:
@@ -103,17 +122,30 @@ def notify_shopping_list_edited(list_id: int, actor_id: int | None = None) -> in
         update_fields=["last_edit_notified_at", "last_edit_notified_by", "updated_at"]
     )
 
+    from accounts.i18n import tr, user_language
+
     actor = shopping_list.couple.members.filter(pk=actor_id).first()
-    who = getattr(actor, "name", None) or getattr(actor, "username", "Alguien")
-    payload = _payload(
-        "Lista de la compra editada",
-        f"{who} ha editado la lista de {list_label(shopping_list)}",
-        f"/compra/{shopping_list.id}",
-        f"shopping-edited-{shopping_list.id}",
-    )
-    return sum(
-        send_to_user(user, payload) for user in _recipients(shopping_list, actor_id)
-    )
+    sent = 0
+    for recipient in _recipients(shopping_list, actor_id):
+        language = user_language(recipient)
+        who = (
+            getattr(actor, "name", None)
+            or getattr(actor, "username", None)
+            or tr(language, "Alguien", "Someone")
+        )
+        payload = _payload(
+            tr(language, "Lista de la compra editada", "Shopping list updated"),
+            tr(
+                language,
+                f"{who} ha editado la lista de {list_label(shopping_list, language)}",
+                f"{who} updated {list_label(shopping_list, language)}",
+            ),
+            f"/compra/{shopping_list.id}",
+            f"shopping-edited-{shopping_list.id}",
+            language,
+        )
+        sent += send_to_user(recipient, payload)
+    return sent
 
 
 def notify_shopping_list_deleted(
@@ -127,18 +159,33 @@ def notify_shopping_list_deleted(
     couple = Couple.objects.filter(pk=couple_id).first()
     if not couple:
         return 0
+    from accounts.i18n import tr, user_language
+
     actor = couple.members.filter(pk=actor_id).first()
-    who = getattr(actor, "name", None) or getattr(actor, "username", "Alguien")
-    payload = _payload(
-        "Lista de la compra eliminada",
-        f"{who} ha borrado la lista de {label}",
-        "/compra",
-        "shopping-deleted",
-    )
     recipients = couple.members.filter(is_active=True, push_enabled=True)
     if actor_id is not None:
         recipients = recipients.exclude(pk=actor_id)
-    return sum(send_to_user(user, payload) for user in recipients)
+    sent = 0
+    for recipient in recipients:
+        language = user_language(recipient)
+        who = (
+            getattr(actor, "name", None)
+            or getattr(actor, "username", None)
+            or tr(language, "Alguien", "Someone")
+        )
+        payload = _payload(
+            tr(language, "Lista de la compra eliminada", "Shopping list deleted"),
+            tr(
+                language,
+                f"{who} ha borrado la lista de {label}",
+                f"{who} deleted the list {label}",
+            ),
+            "/compra",
+            "shopping-deleted",
+            language,
+        )
+        sent += send_to_user(recipient, payload)
+    return sent
 
 
 def _worker(target, args) -> None:
@@ -191,7 +238,15 @@ def sync_budget_expense(shopping_list, actor=None):
             shopping_list.save(update_fields=["budget_transaction", "updated_at"])
         return None
 
-    description = f"Compra en {shopping_list.supermarket.name} · {shopping_list.shopping_date:%d/%m/%Y}"
+    from accounts.i18n import localized_name, tr, user_language
+
+    language = user_language(actor or shopping_list.created_by)
+    supermarket = localized_name(language, shopping_list.supermarket.name)
+    description = tr(
+        language,
+        f"Compra en {supermarket} · {shopping_list.shopping_date:%d/%m/%Y}",
+        f"Shopping at {supermarket} · {shopping_list.shopping_date:%d/%m/%Y}",
+    )
     tag = get_shopping_tag(shopping_list.couple)
 
     if shopping_list.budget_transaction_id:

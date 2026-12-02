@@ -1,10 +1,12 @@
 import { Component, HostListener, inject } from '@angular/core';
 
 import { ConfirmService } from '../core/confirm.service';
+import { TranslatePipe } from './translate.pipe';
 
 @Component({
   selector: 'app-confirm-dialog',
   standalone: true,
+  imports: [TranslatePipe],
   template: `
     @if (confirm.state(); as state) {
       <div class="scrim" (click)="confirm.respond(false)">
@@ -16,11 +18,11 @@ import { ConfirmService } from '../core/confirm.service';
           aria-describedby="confirm-message"
           (click)="$event.stopPropagation()"
         >
-          <h2 id="confirm-title">{{ state.options.title }}</h2>
-          <p id="confirm-message">{{ state.options.message }}</p>
+          <h2 id="confirm-title">{{ state.options.title | t }}</h2>
+          <p id="confirm-message">{{ state.options.message | t }}</p>
           <div class="dialog-actions">
             <button class="btn btn--secondary" type="button" (click)="confirm.respond(false)">
-              {{ state.options.cancelLabel || 'Cancelar' }}
+              {{ (state.options.cancelLabel || 'Cancelar') | t }}
             </button>
             <button
               class="btn"
@@ -29,7 +31,7 @@ import { ConfirmService } from '../core/confirm.service';
               type="button"
               (click)="confirm.respond(true)"
             >
-              {{ state.options.confirmLabel || 'Confirmar' }}
+              {{ (state.options.confirmLabel || 'Confirmar') | t }}
             </button>
           </div>
         </section>

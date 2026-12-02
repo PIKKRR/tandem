@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import { AuthResponse, LoginPayload, Me, RegisterPayload } from './models';
+import { I18nService } from './i18n.service';
 
 const API = '/api';
 const STORAGE_KEY = 'tandem.auth';
@@ -19,6 +20,7 @@ interface StoredSession {
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private http = inject(HttpClient);
+  private i18n = inject(I18nService);
   private _user = signal<Me | null>(null);
   private _ready = signal(false);
   private _accessToken = signal<string | null>(null);
@@ -41,11 +43,13 @@ export class AuthService {
       this._refreshToken = stored.refresh;
       this._remember = stored.remember;
       this._user.set(stored.user);
+      this.i18n.useUserLanguage(stored.user.language);
     }
     try {
       if (stored?.access) {
         const me = await firstValueFrom(this.http.get<Me>(`${API}/auth/me/`));
         this._user.set(me);
+        this.i18n.useUserLanguage(me.language);
         this.persist(stored.access, stored.refresh, stored.remember, me);
       }
     } catch {
@@ -148,6 +152,7 @@ export class AuthService {
 
   private applyUser(user: Me): void {
     this._user.set(user);
+    this.i18n.useUserLanguage(user.language);
     if (this._accessToken() && this._refreshToken) {
       this.persist(this._accessToken()!, this._refreshToken, this._remember, user);
     }
@@ -167,6 +172,7 @@ export class AuthService {
     const remember = response.remember ?? true;
     this._remember = remember;
     this._user.set(response.user);
+    this.i18n.useUserLanguage(response.user.language);
     this.persist(response.access, response.refresh, remember, response.user);
   }
 

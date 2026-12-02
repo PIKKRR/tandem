@@ -1,4 +1,13 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -13,6 +22,7 @@ import {
 } from '../../core/date.util';
 import { ConfirmService } from '../../core/confirm.service';
 import { EventService } from '../../core/event.service';
+import { I18nService } from '../../core/i18n.service';
 import {
   EventKind,
   EventPayload,
@@ -26,6 +36,7 @@ import { ToastService } from '../../core/toast.service';
 import { CanLeaveWithChanges } from '../../core/unsaved-changes.guard';
 import { AvatarComponent } from '../../shared/avatar.component';
 import { IconComponent } from '../../shared/icon.component';
+import { TranslatePipe } from '../../shared/translate.pipe';
 
 const WEEKDAYS = [
   { value: 0, label: 'L' },
@@ -40,7 +51,7 @@ const WEEKDAYS = [
 @Component({
   selector: 'app-event-editor-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, IconComponent, AvatarComponent],
+  imports: [ReactiveFormsModule, RouterLink, IconComponent, AvatarComponent, TranslatePipe],
   templateUrl: './event-editor.page.html',
   styleUrl: './event-editor.page.css',
 })
@@ -53,6 +64,7 @@ export class EventEditorPage implements OnInit, CanLeaveWithChanges {
   private toast = inject(ToastService);
   private confirm = inject(ConfirmService);
   private offline = inject(OfflineService);
+  private i18n = inject(I18nService);
   private destroyRef = inject(DestroyRef);
 
   readonly loading = signal(true);
@@ -102,6 +114,13 @@ export class EventEditorPage implements OnInit, CanLeaveWithChanges {
 
   private extraDirty = false;
   private saved = false;
+
+  constructor() {
+    effect(() => {
+      this.i18n.language();
+      untracked(() => this.updatePreview());
+    });
+  }
 
   async ngOnInit(): Promise<void> {
     const idParam = this.route.snapshot.paramMap.get('id');
@@ -164,10 +183,12 @@ export class EventEditorPage implements OnInit, CanLeaveWithChanges {
   }
 
   get startPreview(): string {
+    this.i18n.language();
     const date = this.form.controls.start_date.value;
     if (!date) return '';
     const text = formatDateLong(`${date}T12:00:00`);
-    if (this.allDay()) return `${text} · todo el día`;
+    const allDay = this.i18n.t('todo el día');
+    if (this.allDay()) return `${text} · ${allDay}`;
     return `${text} · ${this.form.controls.start_time.value}`;
   }
 
@@ -261,6 +282,7 @@ export class EventEditorPage implements OnInit, CanLeaveWithChanges {
   }
 
   updatePreview(): void {
+    this.i18n.language();
     const { recurrence, recurrence_interval, recurrence_weekdays, recurrence_end_date } =
       this.form.getRawValue();
     this.recurrencePreview.set(

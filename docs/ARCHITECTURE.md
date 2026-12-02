@@ -2,7 +2,7 @@
 
 ## 1. Objetivo
 
-Aplicación web progresiva para que dos personas gestionen en un único espacio citas, medicación y planes. Cada evento mantiene un estado individual por persona y uno global derivado. Los cambios se sincronizan en tiempo real y los avisos llegan por Web Push nativo.
+Aplicación web progresiva para que un grupo ilimitado de personas gestione en un único espacio citas, medicación y planes. Cada evento mantiene un estado individual por persona y uno global derivado. Los cambios se sincronizan en tiempo real y los avisos llegan por Web Push nativo, en el idioma de cada persona.
 
 ## 2. Topología de despliegue
 
@@ -41,11 +41,12 @@ proxy Nginx
 | Campo | Tipo | Notas |
 |---|---|---|
 | `id` | BigAuto | |
-| `name` | CharField(80) | “Raquel & Antonio” |
+| `name` | CharField(80) | “Nuestro espacio” |
 | `invite_code` | CharField(12), unique | 8 caracteres, generado y rotable |
+| `invite_code_single_use` | Boolean | Fuerza la rotación tras el primer registro |
 | `created_at`, `updated_at` | DateTime | |
 
-Un `Couple` es el tenant. Todas las consultas se filtran por la pareja del usuario autenticado.
+Un `Couple` es el tenant. Todas las consultas se filtran por el espacio del usuario autenticado. No hay límite de miembros.
 
 ### `accounts.User`
 
@@ -53,10 +54,11 @@ Extiende `AbstractUser`.
 
 | Campo | Notas |
 |---|---|
-| `couple` | FK nullable; si se borra la pareja, el usuario queda sin espacio |
+| `couple` | FK nullable; si se borra el espacio, el usuario queda sin espacio |
 | `display_name` | Nombre visible |
 | `avatar_color` | Hex para el avatar |
 | `timezone` | Por defecto `Europe/Madrid` |
+| `language` | `es` o `en`; idioma de interfaz y notificaciones |
 | `push_enabled` | Permite silenciar avisos |
 | `avatar` | Imagen WebP 512×512 en el volumen `media`; fallback a iniciales |
 
@@ -72,11 +74,11 @@ Extiende `AbstractUser`.
 
 ### `budgets.BudgetAccount` / `budgets.BudgetTransaction` / `budgets.BudgetTag`
 
-- `BudgetTag`: etiqueta compartida con `name` y `color`, única por pareja.
-- `BudgetAccount`: sobre con nombre y color, único por pareja. El saldo se calcula como suma de ingresos menos gastos.
+- `BudgetTag`: etiqueta compartida con `name` y `color`, única por espacio.
+- `BudgetAccount`: sobre con nombre y color, único por espacio. El saldo se calcula como suma de ingresos menos gastos.
 - `BudgetTransaction`: movimiento con `kind` (`expense`/`income`), `amount` decimal, `description` opcional, `tag`, `occurred_on` y `created_by`. Los tags con movimientos no se pueden borrar (`PROTECT`).
 - `BudgetAccount`, `BudgetTag` y `BudgetTransaction` guardan un `client_mutation_id` UUID único para deduplicar reintentos de la cola offline.
-- Al crear una pareja se crean etiquetas iniciales: Comida, Transporte, Ocio, Casa, Salud y Otros.
+- Al crear un espacio se crean etiquetas iniciales: Comida, Transporte, Ocio, Casa, Salud y Otros.
 
 ### `shopping.ShoppingTemplate` / `shopping.ShoppingTemplateItem`
 
@@ -86,7 +88,7 @@ Extiende `AbstractUser`.
 
 ### `shopping.Supermarket` / `shopping.ShoppingList` / `shopping.ShoppingItem`
 
-- `Supermarket`: supermercado compartido con nombre y color, único por pareja.
+- `Supermarket`: supermercado compartido con nombre y color, único por espacio.
 - `ShoppingList`: supermercado, fecha, interruptor `reflect_expense`, cuenta de gastos opcional, estado `open`/`closed`, importe total, ticket, fecha de cierre y transacción de gasto vinculada.
 - `ShoppingItem`: producto de una lista con `text`, `checked`, `checked_by`, `checked_at`, `position` y `client_mutation_id`.
 - Al cerrar una compra con `reflect_expense`, se crea o actualiza automáticamente un `BudgetTransaction` de tipo gasto en la cuenta elegida. Si la compra se borra, también se borra el gasto vinculado.
@@ -225,7 +227,7 @@ Auditoría de posposiciones: ocurrencia, usuario, nueva hora, minutos.
 - Django Channels + Redis.
 - Endpoint `ws://.../ws/tandem/?token=<access>`.
 - El middleware valida el JWT y carga el usuario.
-- Cada pareja tiene un grupo `couple_<id>`.
+- Cada espacio tiene un grupo `couple_<id>`.
 - Se emiten:
   - `event.changed`
   - `event.deleted`
@@ -301,7 +303,7 @@ Filtros de agenda: `upcoming`, `snoozed`, `completed`, `all`.
 ## 12. Modo sin conexión
 
 - El service worker precachea la app shell y los assets; las navegaciones offline sirven `index.html`.
-- Las respuestas GET de agenda, calendario, evento y pareja se guardan en `localStorage` con una marca temporal. Se limitan las cachés de ocurrencias a 30.
+- Las respuestas GET de agenda, calendario, evento y espacio se guardan en `localStorage` con una marca temporal. Se limitan las cachés de ocurrencias a 30.
 - Las mutaciones que fallan por red (`status 0`, 502, 503 o 504) se guardan en una cola persistente:
   - crear/editar/eliminar evento;
   - completar/desmarcar;
@@ -339,3 +341,28 @@ Filtros de agenda: `upcoming`, `snoozed`, `completed`, `all`.
 - `tandem-backup.timer` ejecuta el servicio a las 00:17, 06:17, 12:17 y 18:17.
 - La retención elimina archivos con más de 10 días.
 - Los backups viven en `/mnt/data/tandem/backups` y están excluidos de Git.
+
+
+## Invitación inicial y multiusuario
+
+- `python manage.py create_initial_invite` crea un espacio vacío (si no existe) y un código de un solo uso.
+- Al registrarse la primera persona, el backend rota el código automáticamente y desactiva `invite_code_single_use`.
+- El nuevo código aparece en Ajustes y puede reutilizarse para invitar a cualquier número de personas.
+- `ALLOW_NEW_COUPLES=false` impide crear espacios nuevos sin código; todos los registros se unen a un espacio existente.
+
+## Idioma
+
+- `User.language` guarda `es` o `en`.
+- El frontend usa `I18nService`, el pipe `t` y `localStorage` para cambiar la interfaz al instante.
+- Las fechas y recurrencias usan el locale del idioma activo.
+- Los avisos push se generan por destinatario con su idioma (`accounts.i18n`).
+
+## Pruebas E2E
+
+Las pruebas de Playwright usan dos usuarios fijos. En un entorno local se preparan con:
+
+```bash
+python manage.py create_e2e_users
+```
+
+Nunca deben usarse en producción.

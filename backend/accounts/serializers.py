@@ -71,6 +71,7 @@ class UserSerializer(serializers.ModelSerializer):
             "avatar_color",
             "avatar_url",
             "timezone",
+            "language",
             "push_enabled",
             "couple",
             "is_staff",
@@ -83,7 +84,7 @@ class UserSerializer(serializers.ModelSerializer):
 class MeUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ("display_name", "avatar_color", "timezone", "push_enabled")
+        fields = ("display_name", "avatar_color", "timezone", "language", "push_enabled")
 
     def validate_avatar_color(self, value):
         if value and not value.startswith("#"):
@@ -126,6 +127,7 @@ class RegisterSerializer(serializers.Serializer):
     display_name = serializers.CharField(max_length=60)
     invite_code = serializers.CharField(required=False, allow_blank=True, max_length=12)
     couple_name = serializers.CharField(required=False, allow_blank=True, max_length=80)
+    language = serializers.ChoiceField(choices=("es", "en"), default="es")
     remember = serializers.BooleanField(default=True)
 
     def validate_username(self, value):
@@ -146,13 +148,9 @@ class RegisterSerializer(serializers.Serializer):
                 raise serializers.ValidationError(
                     {"invite_code": "Código de invitación no válido."}
                 )
-            if couple.members.count() >= 2:
-                raise serializers.ValidationError(
-                    {"invite_code": "Este espacio ya tiene dos personas."}
-                )
         elif not settings.ALLOW_NEW_COUPLES:
             raise serializers.ValidationError(
-                {"invite_code": "Introduce el código de invitación de tu pareja."}
+                {"invite_code": "Introduce el código de invitación."}
             )
 
         validate_password(attrs["password"])
@@ -163,21 +161,40 @@ class RegisterSerializer(serializers.Serializer):
     @transaction.atomic
     def create(self, validated_data):
         couple = validated_data.get("couple")
+        invite_code = validated_data.get("invite_code") or ""
         if couple is None:
             couple = Couple.objects.create(
                 name=(validated_data.get("couple_name") or "Nuestro espacio").strip()
                 or "Nuestro espacio"
             )
+        else:
+            couple = Couple.objects.select_for_update().get(pk=couple.pk)
+            if invite_code and couple.invite_code.upper() != invite_code.upper():
+                raise serializers.ValidationError(
+                    {"invite_code": "Código de invitación no válido."}
+                )
         member_count = couple.members.count()
         user = UserModel(
             username=validated_data["username"],
             display_name=validated_data["display_name"].strip(),
             couple=couple,
             timezone=settings.TANDEM_TIME_ZONE,
+            language=validated_data.get("language", "es"),
             avatar_color=AVATAR_COLORS[member_count % len(AVATAR_COLORS)],
         )
         user.set_password(validated_data["password"])
         user.save()
+
+        if couple.invite_code_single_use:
+            couple.invite_code = ""
+            couple.invite_code_single_use = False
+            couple.save(
+                update_fields=[
+                    "invite_code",
+                    "invite_code_single_use",
+                    "updated_at",
+                ]
+            )
 
         refresh = RefreshToken.for_user(user)
         if not validated_data.get("remember", True):

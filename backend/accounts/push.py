@@ -6,6 +6,7 @@ from django.conf import settings
 from py_vapid import Vapid
 from pywebpush import WebPushException, webpush
 
+from accounts.i18n import tr, user_language
 from accounts.models import PushSubscription
 
 logger = logging.getLogger(__name__)
@@ -74,11 +75,12 @@ def notification_payload(
     event_id: int | None = None,
     tag: str | None = None,
     actions: list[dict] | None = None,
+    language: str | None = "es",
 ) -> dict:
     if actions is None:
         actions = [
-            {"action": "snooze", "title": "Posponer"},
-            {"action": "complete", "title": "Completar"},
+            {"action": "snooze", "title": tr(language, "Posponer", "Snooze")},
+            {"action": "complete", "title": tr(language, "Completar", "Complete")},
         ]
     data = {
         "url": url,
@@ -99,10 +101,16 @@ def notification_payload(
 
 
 def send_test_notification(user) -> int:
+    language = user_language(user)
     payload = notification_payload(
-        title="Tandem funciona",
-        body=f"Hola {user.name}, las notificaciones están listas.",
+        title=tr(language, "Tandem funciona", "Tandem is working"),
+        body=tr(
+            language,
+            f"Hola {user.name}, las notificaciones están listas.",
+            f"Hi {user.name}, notifications are ready.",
+        ),
         url="/settings?push=ok",
         tag="tandem-test",
+        language=language,
     )
     return send_to_user(user, payload)

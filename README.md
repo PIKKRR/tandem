@@ -1,309 +1,464 @@
 # Tandem
 
-Agenda privada para dos personas: citas, medicación, planes, avisos compartidos, sobres de gastos y listas de la compra. Cada evento tiene el estado de cada uno y solo se completa cuando ambas personas lo marcan.
+**A private, shared life organizer for your home.** Appointments, medication, plans, reminders, shared money envelopes and shopping lists. Everyone has their own status inside each event, and an event is completed when everyone marks it.
 
-> **Despliegue:** instancia privada autoalojada en una Raspberry Pi 5, accesible solo por Tailscale.
+**Una agenda privada y compartida para tu casa.** Citas, medicación, planes, recordatorios, sobres de dinero y listas de la compra. Cada persona tiene su propio estado dentro de cada evento, y un evento se completa cuando todas las personas lo marcan.
 
-Historial de cambios en [CHANGELOG.md](CHANGELOG.md).
+- ♾️ Unlimited people in the same shared space.
+- 🌍 Spanish and English, switchable from **Settings → Language**.
+- 📱 Installable on iPhone, Android and desktop.
+- 🔔 Native push notifications.
+- 🔒 Self-hosted: your data stays on your device.
+- 💾 Automatic backups.
 
+[English](#english) · [Español](#español)
 
-PWA instalable, responsive, con modo claro/oscuro, notificaciones Web Push nativas y sincronización en tiempo real. Pensada para ejecutarse en una Raspberry Pi 5 y accederse por Tailscale.
+---
 
-## Stack
+## English
 
-| Capa | Tecnología |
-|---|---|
-| Backend | Python 3.13 · Django 5.2 · Django REST Framework |
-| Tiempo real | Django Channels + Redis |
-| Base de datos | PostgreSQL 17 |
-| Frontend | Angular 20 · TypeScript · Signals |
-| PWA / Push | Service Worker con Workbox · VAPID nativo |
-| Infraestructura | Docker · Docker Compose · Nginx |
-| Acceso remoto | Tailscale Serve (HTTPS sin abrir puertos) |
-| Pruebas | Django TestCase · Playwright E2E |
+### What you need
 
-## Estado actual
+- A mini PC, laptop, Raspberry Pi, NAS or any computer that stays on.
+- About 15 minutes.
+- No technical knowledge required. You will copy and paste a few commands.
 
-- Login JWT con refresh de larga duración y opción “recordarme”.
-- Dos cuentas en un espacio compartido (Raquel y Antonio en el seeder).
-- Eventos individuales y compartidos, con estado por persona.
-- Recurrencia diaria, semanal (días), mensual y anual.
-- Múltiples recordatorios por evento.
-- Posponer sin cambiar la hora original.
-- Regla de finalización compartida.
-- WebSockets para reflejar cambios al instante.
-- Push nativo con claves VAPID propias.
-- Aviso push al otro miembro cuando uno crea un evento, lo completa o lo pospone, con título y fecha.
-- Calendario mes/semana/día y agenda con filtros.
-- Sobres de gastos compartidos: cuentas con saldo, ingresos/gastos, etiquetas con color, tiempo real y aviso push al añadir un movimiento.
-- Listas de la compra compartidas: supermercados con color, plantillas de productos reutilizables, productos con checkbox estilo Notion, cierre con importe y ticket, gasto opcional en un sobre, tiempo real y avisos push por lista. Las compras cerradas se pueden editar para cambiar importe, ticket, cuenta de gastos o productos.
-- Backup automático cada 6 horas de PostgreSQL, media y `.env`, con retención de 10 días.
-- Botón central contextual: en Agenda y Calendario crea un evento; en Gastos abre un movimiento sobre la cuenta seleccionada.
-- Avatar propio con recorte cuadrado y fallback a iniciales.
-- Modo sin conexión: caché de la última agenda, cola de cambios y sincronización automática al volver la red, con claves de idempotencia para no duplicar eventos, completados, posposiciones, sobres, movimientos ni etiquetas al reintentar.
-- Instalación como PWA en iOS/Android/escritorio.
+> **Important:** Tandem keeps all your data on the computer where you install it. Nothing is sent to a third party.
 
-## Arquitectura
+### Step 1 · Install Docker
 
-```text
-Navegador / PWA
-      │ HTTPS (Tailscale Serve, 8444)
-      ▼
-proxy Nginx ──────────────► frontend Nginx (Angular)
-      │                           │
-      ├── /api, /admin, /static ──┤
-      └── /ws ────────────────────┤
-                                  ▼
-                          backend (uvicorn + Channels)
-                            │                 │
-                        PostgreSQL          Redis
-                            ▲
-                      scheduler (recordatorios cada 30 s)
+Docker is the program that runs Tandem in the background.
+
+**Windows or macOS**
+
+1. Download **Docker Desktop** from <https://www.docker.com/products/docker-desktop/>.
+2. Install it and open it.
+3. Wait until Docker says it is running.
+
+**Linux (Ubuntu, Debian, Raspberry Pi OS…)**
+
+Install Docker Engine and the Compose plugin from <https://docs.docker.com/engine/install/>. On Raspberry Pi OS and Debian/Ubuntu, the short version is:
+
+```bash
+curl -fsSL https://get.docker.com | sh
+sudo usermod -aG docker $USER
 ```
 
-Detalle completo en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Close the terminal, open it again, and check that it works:
 
-## Desarrollo local
+```bash
+docker --version
+docker compose version
+```
 
-Requisitos: Python 3.13+, Node 22+, npm.
+### Step 2 · Download Tandem
 
-### Backend
+Download the project from GitHub:
+
+<https://github.com/PIKKRR/tandem>
+
+If you use Git:
+
+```bash
+git clone https://github.com/PIKKRR/tandem.git
+cd tandem
+```
+
+If you do not use Git, click **Code → Download ZIP**, unzip it, and open a terminal inside that folder.
+
+### Step 3 · Create the configuration
+
+Tandem needs a configuration file called `.env`. It contains the passwords and secret keys for your installation.
+
+The easiest way is to let the included helper create it for you.
+
+**Windows (PowerShell):**
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\pip install -r backend\requirements.txt
-
-$env:DB_ENGINE = "sqlite"
-$env:DJANGO_DEBUG = "true"
-$env:REDIS_URL = "none"   # usa la capa en memoria; en la Pi sí se usa Redis
-$env:SEED_PASSWORD = "elige-una-contraseña-local"
-cd backend
-..\.venv\Scripts\python manage.py migrate
-..\.venv\Scripts\python manage.py seed_demo --reset-passwords
-# Añade --with-events si quieres los eventos de ejemplo
-
-..\.venv\Scripts\uvicorn config.asgi:application --host 127.0.0.1 --port 8000 --reload
+python scripts\bootstrap_env.py --local
 ```
 
-`DB_ENGINE=sqlite` es solo para desarrollo rápido. Producción usa PostgreSQL mediante `DATABASE_URL` y Redis para WebSockets.
+**macOS or Linux:**
 
-### Frontend
+```bash
+python3 scripts/bootstrap_env.py --local
+```
+
+If Python is not installed, you can create the file by hand:
+
+1. Copy `.env.example` and rename the copy to `.env`.
+2. Open `.env` with any text editor.
+3. Replace these values with your own long random text:
+   - `DJANGO_SECRET_KEY`
+   - `POSTGRES_PASSWORD`
+   - `DATABASE_URL` (use the same password inside it)
+
+> Keep `.env` private. Never upload it to GitHub or send it to anyone.
+
+### Step 4 · Start Tandem
+
+In the same folder, run:
+
+```bash
+docker compose up -d --build
+```
+
+The first start can take a few minutes. When it finishes, open:
+
+**<http://localhost:8088>**
+
+Open it from the same computer. To use Tandem from your phone or another device, follow **Step 10** (Tailscale is the easiest and safest option).
+
+### Step 5 · Create the first invitation code
+
+For security, the first account cannot be created without an invitation code. Generate a **single-use** code with:
+
+**macOS or Linux:**
+
+```bash
+./scripts/initial_invite.sh
+```
+
+**Windows (PowerShell):**
 
 ```powershell
-cd frontend
-npm install
-npm start
+.\scripts\initial_invite.ps1
 ```
 
-Abre `http://localhost:4200`. El proxy de Angular reenvía `/api` y `/ws` al backend.
+The command prints something like:
 
-### Credenciales del seeder
+```text
+Código de invitación de un solo uso / Single-use invite code: AB12CD34
+```
 
-El seeder crea dos cuentas usando los valores de `.env`:
+Copy that code. It can only be used once. After the first account is created, Tandem automatically creates a new code that you can reuse to invite more people.
 
-| Variable | Por defecto |
+### Step 6 · Create your account
+
+1. Open **<http://localhost:8088/register>**.
+2. Enter the single-use code from the previous step.
+3. Choose your name, username and password.
+4. Click **Join**.
+
+You are in. 🎉
+
+### Step 7 · Invite everyone else
+
+1. Open **Settings**.
+2. Find **Our space**.
+3. Copy the invitation code shown there.
+4. Send it to the next person.
+5. They open `/register`, enter the code, and create their account.
+
+You can repeat this as many times as you want. There is no limit on the number of people in the same space.
+
+### Step 8 · Choose the language
+
+Open **Settings → Language** and choose **Español** or **English**. The choice is saved in each person's profile and also applies to push notifications.
+
+### Step 9 · Install it on your phone (optional)
+
+1. Open Tandem in Safari (iPhone) or Chrome (Android).
+2. Tap **Share → Add to Home Screen**.
+3. Open Tandem from the new icon.
+
+Push notifications work best after installing the app. On iPhone they require iOS 16.4 or later and an **HTTPS** address. On a computer, `http://localhost` is also allowed.
+
+### Step 10 · Access from outside your home (optional)
+
+The simplest and safest option is **Tailscale**, a private network that does not open ports on your router.
+
+1. Create a free account at <https://tailscale.com>.
+2. Install Tailscale on the Tandem computer and on your phone.
+3. On the Tandem computer, run:
+
+   ```bash
+   tailscale serve --bg --https=8444 http://127.0.0.1:8088
+   ```
+
+4. Open the HTTPS address that Tailscale shows you.
+
+With HTTPS, notifications and installation on iPhone work correctly. If you use a different address, update `APP_BASE_URL` in `.env` and run `docker compose up -d` again.
+
+#### Alternative: use it only on your home Wi-Fi
+
+If you do not want Tailscale, you can open Tandem from other devices connected to the same router. This is less private, so only do it on a trusted home network.
+
+1. Find the local IP of the Tandem computer, for example `192.168.1.50`.
+2. Open `.env` and change:
+   ```text
+   TANDEM_BIND=0.0.0.0
+   DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,backend,frontend,proxy,192.168.1.50
+   APP_BASE_URL=http://192.168.1.50:8088
+   ```
+3. Run `docker compose up -d`.
+4. Open `http://192.168.1.50:8088` on your phone.
+
+Push notifications and installation on iPhone need HTTPS, so Tailscale is still recommended.
+
+### Day-to-day commands
+
+| What you want | Command |
 |---|---|
-| `SEED_USER_A_USERNAME` / `SEED_USER_A_NAME` | `raquel` / Raquel |
-| `SEED_USER_B_USERNAME` / `SEED_USER_B_NAME` | `antonio` / Antonio |
-| `SEED_PASSWORD` | valor de tu `.env` |
+| Start Tandem | `docker compose up -d` |
+| Stop Tandem | `docker compose down` |
+| See if it is running | `docker compose ps` |
+| Update to the latest version | `git pull` then `docker compose up -d --build` |
+| Make a manual backup | `./scripts/backup.sh` |
+| Create a new invitation code | `./scripts/initial_invite.sh` |
 
-Define `SEED_PASSWORD` antes del primer arranque (o cámbiala después en **Ajustes**). No reutilices contraseñas de ejemplo.
+> `docker compose down` keeps your data. Do **not** add `-v` unless you really want to delete everything.
 
-## Despliegue en Raspberry Pi
+### Where is my data?
 
-La carpeta de destino es `/mnt/data/tandem`. El `docker-compose.yml` levanta PostgreSQL, Redis, backend, scheduler, frontend y proxy Nginx.
+Tandem stores its data in Docker volumes on the same computer:
 
-### 1. Copiar el proyecto
+- The database (users, events, expenses, shopping lists).
+- Uploaded photos (avatars and receipts).
+- Configuration in the `.env` file.
+
+Backups are created automatically every 6 hours by the included systemd timer (Linux). You can also run `./scripts/backup.sh` whenever you want.
+
+### If something does not work
+
+- **The page does not open:** wait 2–3 minutes on the first start, then run `docker compose ps`. All services should say `running` or `healthy`.
+- **Port 8088 is busy:** open `.env`, change `TANDEM_PORT=8088` to another number such as `8090`, and run `docker compose up -d` again.
+- **The invite code is rejected:** it may have already been used. Run `./scripts/initial_invite.sh` again and use the new code.
+- **No notifications on iPhone:** install Tandem on the Home Screen and open it from there. The address must be HTTPS.
+- **I forgot my password:** ask another member of the space, or an administrator, to create a new account for you. There is no public password reset.
+
+### Good to know
+
+- Tandem is designed for a private home network. Do not expose it directly to the internet without HTTPS and a secure login.
+- Everyone in the same space can see the shared events, expenses and shopping lists.
+- The interface and the notifications respect each person's chosen language.
+
+---
+
+## Español
+
+### Qué necesitas
+
+- Un mini PC, portátil, Raspberry Pi, NAS o cualquier ordenador que se quede encendido.
+- Unos 15 minutos.
+- No hace falta saber programar. Solo copiar y pegar unos comandos.
+
+> **Importante:** Tandem guarda todos los datos en el ordenador donde lo instalas. No se envía nada a terceros.
+
+### Paso 1 · Instalar Docker
+
+Docker es el programa que ejecuta Tandem en segundo plano.
+
+**Windows o macOS**
+
+1. Descarga **Docker Desktop** desde <https://www.docker.com/products/docker-desktop/>.
+2. Instálalo y ábrelo.
+3. Espera hasta que Docker indique que está funcionando.
+
+**Linux (Ubuntu, Debian, Raspberry Pi OS…)**
+
+Instala Docker Engine y el complemento Compose desde <https://docs.docker.com/engine/install/>. En Raspberry Pi OS y Debian/Ubuntu, la versión corta es:
 
 ```bash
-rsync -av --exclude node_modules --exclude .venv --exclude frontend/dist \
-  ./ pi@raspberrypi:/mnt/data/tandem/
+curl -fsSL https://get.docker.com | sh
+sudo usermod -aG docker $USER
 ```
 
-### 2. Generar `.env`
-
-En un equipo con Python y las dependencias instaladas:
+Cierra la terminal, vuelve a abrirla y comprueba que funciona:
 
 ```bash
-python scripts/bootstrap_env.py \
-  --hostname raspberrypi.tailXXXX.ts.net \
-  --port 8444
+docker --version
+docker compose version
 ```
 
-O copia `.env.example` a `.env` y cambia todos los secretos. El script genera `DJANGO_SECRET_KEY`, contraseña de PostgreSQL y claves VAPID.
+### Paso 2 · Descargar Tandem
 
-### 3. Construir y arrancar
+Descarga el proyecto desde GitHub:
+
+<https://github.com/PIKKRR/tandem>
+
+Si usas Git:
 
 ```bash
-cd /mnt/data/tandem
-docker compose build
-docker compose up -d
-docker compose ps
+git clone https://github.com/PIKKRR/tandem.git
+cd tandem
 ```
 
-El backend ejecuta migraciones, `collectstatic` y `seed_demo` al arrancar. Por defecto el seeder solo asegura las dos cuentas y el espacio, **sin crear eventos**; usa `seed_demo --with-events` si quieres ejemplos. El scheduler espera a que el backend esté sano.
+Si no usas Git, pulsa **Code → Download ZIP**, descomprime el archivo y abre una terminal dentro de esa carpeta.
 
-### 4. Publicar por Tailscale
+### Paso 3 · Crear la configuración
+
+Tandem necesita un archivo de configuración llamado `.env`. Dentro se guardan las contraseñas y las claves secretas de tu instalación.
+
+Lo más fácil es dejar que el asistente incluido lo cree por ti.
+
+**Windows (PowerShell):**
+
+```powershell
+python scripts\bootstrap_env.py --local
+```
+
+**macOS o Linux:**
 
 ```bash
-tailscale serve --bg --https=8444 8088
-tailscale serve status
+python3 scripts/bootstrap_env.py --local
 ```
 
-La URL será:
+Si no tienes Python instalado, puedes crear el archivo a mano:
+
+1. Copia `.env.example` y renombra la copia a `.env`.
+2. Abre `.env` con cualquier editor de texto.
+3. Cambia estos valores por un texto largo y aleatorio propio:
+   - `DJANGO_SECRET_KEY`
+   - `POSTGRES_PASSWORD`
+   - `DATABASE_URL` (usa la misma contraseña dentro)
+
+> Mantén `.env` en privado. No lo subas a GitHub ni se lo envíes a nadie.
+
+### Paso 4 · Arrancar Tandem
+
+En la misma carpeta, ejecuta:
+
+```bash
+docker compose up -d --build
+```
+
+El primer arranque puede tardar unos minutos. Cuando termine, abre:
+
+**<http://localhost:8088>**
+
+Ábrelo desde el mismo ordenador. Para usar Tandem desde el móvil u otro dispositivo, sigue el **Paso 10** (Tailscale es la opción más fácil y segura).
+
+### Paso 5 · Crear el código de invitación inicial
+
+Por seguridad, la primera cuenta no se puede crear sin un código de invitación. Genera un código de **un solo uso** con:
+
+**macOS o Linux:**
+
+```bash
+./scripts/initial_invite.sh
+```
+
+**Windows (PowerShell):**
+
+```powershell
+.\scripts\initial_invite.ps1
+```
+
+El comando mostrará algo parecido a:
 
 ```text
-https://raspberrypi.tailXXXX.ts.net:8444
+Código de invitación de un solo uso / Single-use invite code: AB12CD34
 ```
 
-El Caddy existente de la Pi no se toca: Tandem escucha en `127.0.0.1:8088` y Tailscale Serve añade TLS y acceso solo desde tu tailnet.
+Copia ese código. Solo se puede usar una vez. Cuando se cree la primera cuenta, Tandem generará automáticamente un código nuevo que podrás reutilizar para invitar a más personas.
 
-### 5. Comprobar
+### Paso 6 · Crear tu cuenta
 
-```bash
-curl -fsS http://127.0.0.1:8088/api/health/
-curl -fsS https://raspberrypi.tailXXXX.ts.net:8444/api/health/
-```
+1. Abre **<http://localhost:8088/register>**.
+2. Escribe el código de un solo uso del paso anterior.
+3. Elige tu nombre, nombre de usuario y contraseña.
+4. Pulsa **Unirme**.
 
-### 6. Arranque automático tras un reinicio
+Ya estás dentro. 🎉
 
-Los servicios usan `restart: unless-stopped`, así que Docker los levanta al arrancar. Para asegurar que `/mnt/data` esté montado antes y que el proyecto se reconcilie aunque los contenedores se hayan parado:
+### Paso 7 · Invitar al resto
 
-```bash
-sudo cp deploy/systemd/tandem.service /etc/systemd/system/tandem.service
-sudo mkdir -p /etc/systemd/system/docker.service.d
-sudo cp deploy/systemd/docker.service.d/10-wait-mnt-data.conf \
-  /etc/systemd/system/docker.service.d/10-wait-mnt-data.conf
-sudo systemctl daemon-reload
-sudo systemctl enable --now tandem.service
-systemctl is-enabled docker tailscaled tandem.service
-```
+1. Abre **Ajustes**.
+2. Busca **Nuestro espacio**.
+3. Copia el código de invitación que aparece.
+4. Envíaselo a la siguiente persona.
+5. Esa persona abre `/register`, introduce el código y crea su cuenta.
 
-`tandem.service` espera a `mnt-data.mount`, comprueba que el disco está montado y ejecuta `docker compose up -d`. Si el disco externo no está disponible, no arranca Tandem en lugar de crear volúmenes vacíos. Tailscale conserva la configuración de `tailscale serve` entre reinicios.
+Puedes repetirlo tantas veces como quieras. No hay límite de personas en el mismo espacio.
 
-## Notificaciones push
+### Paso 8 · Elegir el idioma
 
-- Las claves VAPID se generan con `scripts/bootstrap_env.py` o `scripts/generate_vapid.py`.
-- La app pide permiso desde **Ajustes → Notificaciones**.
-- Al crear un evento, el otro miembro recibe un push inmediato con el título y la fecha. Se envía en segundo plano para no retrasar el guardado y respeta `push_enabled`.
-- Cuando alguien completa o pospone una tarea compartida, el resto de participantes recibe también un push con la acción y la nueva hora. No se avisa a quien ya la tenía completada ni a uno mismo.
-- Al añadir un ingreso o gasto, el otro miembro recibe un push con la cantidad, la etiqueta y el sobre.
-- Al crear, editar o borrar una lista de la compra se avisa al otro con el supermercado y la fecha.
-- Marcar productos no genera push individual; los cambios se ven en tiempo real dentro de la lista.
-- En iPhone hay que instalar primero la PWA en la pantalla de inicio y abrirla desde ahí (iOS 16.4+). Safari no permite push en una pestaña normal.
-- El scheduler revisa avisos cada 30 segundos y envía los que correspondan.
-- Posponer crea un aviso nuevo sin modificar la hora original del evento.
+Abre **Ajustes → Idioma** y elige **Español** o **English**. La elección se guarda en el perfil de cada persona y también se aplica a las notificaciones push.
 
-## Pruebas
+### Paso 9 · Instalarla en el móvil (opcional)
 
-### Backend
+1. Abre Tandem en Safari (iPhone) o Chrome (Android).
+2. Pulsa **Compartir → Añadir a pantalla de inicio**.
+3. Abre Tandem desde el nuevo icono.
 
-```bash
-cd backend
-DB_ENGINE=sqlite DJANGO_DEBUG=true python manage.py test
-```
+Las notificaciones push funcionan mejor después de instalar la app. En iPhone necesitan iOS 16.4 o superior y una dirección **HTTPS**. En un ordenador, `http://localhost` también está permitido.
 
-### E2E con Playwright
+### Paso 10 · Acceder desde fuera de casa (opcional)
 
-Con backend y frontend de desarrollo arrancados:
+La opción más sencilla y segura es **Tailscale**, una red privada que no abre puertos de tu router.
 
-```bash
-cd frontend
-npx playwright install chromium
-npm run e2e
-```
+1. Crea una cuenta gratuita en <https://tailscale.com>.
+2. Instala Tailscale en el ordenador donde está Tandem y en tu móvil.
+3. En el ordenador de Tandem, ejecuta:
 
-Contra producción:
+   ```bash
+   tailscale serve --bg --https=8444 http://127.0.0.1:8088
+   ```
 
-```bash
-E2E_BASE_URL=https://raspberrypi.tailXXXX.ts.net:8444 npm run e2e
-```
+4. Abre la dirección HTTPS que te muestre Tailscale.
 
-Pruebas opcionales que necesitan HTTPS y service worker:
+Con HTTPS, las notificaciones y la instalación en iPhone funcionan correctamente. Si usas otra dirección, actualiza `APP_BASE_URL` en `.env` y vuelve a ejecutar `docker compose up -d`.
 
-```bash
-E2E_BASE_URL=https://raspberrypi.tailXXXX.ts.net:8444 E2E_PUSH=1 npm run e2e
-E2E_BASE_URL=https://raspberrypi.tailXXXX.ts.net:8444 E2E_OFFLINE=1 npm run e2e
-```
+#### Alternativa: usarlo solo en el Wi-Fi de casa
 
-El test de push abre un navegador con interfaz (`headless: false`) porque Chromium headless deniega el permiso de notificaciones; es la única forma de validar la suscripción real.
+Si no quieres usar Tailscale, puedes abrir Tandem desde otros dispositivos conectados al mismo router. Es menos privado, así que hazlo solo en una red doméstica de confianza.
 
-Las pruebas cubren login, persistencia de sesión, calendario, selección de fecha, tema, alta de evento, posposición, finalización individual, regla compartida, tiempo real, filtros, edición, borrado, avatar, responsive móvil, sobres de gastos, saldo, etiquetas, listas de la compra, productos, cierre con importe, push y cola offline.
+1. Averigua la IP local del ordenador donde está Tandem, por ejemplo `192.168.1.50`.
+2. Abre `.env` y cambia:
+   ```text
+   TANDEM_BIND=0.0.0.0
+   DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,backend,frontend,proxy,192.168.1.50
+   APP_BASE_URL=http://192.168.1.50:8088
+   ```
+3. Ejecuta `docker compose up -d`.
+4. Abre `http://192.168.1.50:8088` en el móvil.
 
-## Backups
+Las notificaciones push y la instalación en iPhone necesitan HTTPS, así que Tailscale sigue siendo lo recomendado.
 
-Backup automático cada 6 horas con retención de 10 días:
+### Comandos del día a día
 
-- PostgreSQL: `backups/db-*.sql.gz`.
-- Media (avatares y tickets): `backups/media-*.tar.gz`.
-- Configuración: `backups/env-*.env.gz` con permisos `600`.
+| Lo que quieres hacer | Comando |
+|---|---|
+| Arrancar Tandem | `docker compose up -d` |
+| Parar Tandem | `docker compose down` |
+| Ver si está funcionando | `docker compose ps` |
+| Actualizar a la última versión | `git pull` y después `docker compose up -d --build` |
+| Hacer una copia de seguridad manual | `./scripts/backup.sh` |
+| Crear un código de invitación nuevo | `./scripts/initial_invite.sh` |
 
-El timer de systemd ejecuta `scripts/backup.sh` a las 00:17, 06:17, 12:17 y 18:17. Para instalarlo en la Raspberry:
+> `docker compose down` conserva tus datos. **No** añadas `-v` salvo que quieras borrarlo todo de verdad.
 
-```bash
-sudo cp deploy/systemd/tandem-backup.service /etc/systemd/system/
-sudo cp deploy/systemd/tandem-backup.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now tandem-backup.timer
-sudo systemctl start tandem-backup.service
-systemctl list-timers tandem-backup.timer
-```
+### ¿Dónde están mis datos?
 
-Restaurar la base de datos:
+Tandem guarda los datos en volúmenes de Docker dentro del mismo ordenador:
 
-```bash
-gunzip -c backups/db-2026-11-29_18-54-34.sql.gz \
-  | docker compose exec -T db psql -U tandem tandem
-```
+- La base de datos (usuarios, eventos, gastos y listas de la compra).
+- Las fotos subidas (avatares y tickets).
+- La configuración en el archivo `.env`.
 
-Restaurar media:
+Las copias de seguridad se crean automáticamente cada 6 horas con el temporizador systemd incluido (Linux). También puedes ejecutar `./scripts/backup.sh` cuando quieras.
 
-```bash
-docker compose exec -T backend tar xzf - -C /app/media \
-  < backups/media-2026-11-29_18-54-34.tar.gz
-```
+### Si algo no funciona
 
-Los backups están excluidos de Git porque contienen secretos y datos personales.
+- **La página no abre:** espera 2–3 minutos en el primer arranque y ejecuta `docker compose ps`. Todos los servicios deben aparecer como `running` o `healthy`.
+- **El puerto 8088 está ocupado:** abre `.env`, cambia `TANDEM_PORT=8088` por otro número como `8090` y vuelve a ejecutar `docker compose up -d`.
+- **El código de invitación no funciona:** puede que ya se haya usado. Ejecuta `./scripts/initial_invite.sh` otra vez y usa el código nuevo.
+- **No llegan notificaciones al iPhone:** instala Tandem en la pantalla de inicio y ábrela desde ahí. La dirección debe ser HTTPS.
+- **He olvidado mi contraseña:** pide a otra persona del espacio o a quien administre el servidor que te cree una cuenta nueva. No hay recuperación pública de contraseña.
 
-## Estructura
+### Conviene saber
 
-```text
-tandem/
-├── backend/
-│   ├── accounts/          usuarios, pareja, JWT, push
-│   ├── events/            eventos, ocurrencias, estados, recordatorios
-│   ├── budgets/           sobres, ingresos/gastos y etiquetas
-│   ├── shopping/          listas de la compra, productos y supermercados
-│   ├── config/            settings, ASGI, URLs, canales
-│   └── Dockerfile
-├── frontend/
-│   ├── src/app/core/      auth, API, realtime, tema, push
-│   ├── src/app/features/  auth, agenda, calendario, eventos, gastos, compra, ajustes
-│   ├── src/app/shared/    componentes reutilizables
-│   ├── src/sw.js          service worker (Workbox + push)
-│   └── Dockerfile
-├── proxy/nginx.conf       API, WebSocket y SPA
-├── scripts/               seeder, VAPID, entorno, iconos
-├── docs/ARCHITECTURE.md
-├── docker-compose.yml
-└── .env.example
-```
+- Tandem está pensado para una red doméstica privada. No lo expongas directamente a internet sin HTTPS y un inicio de sesión seguro.
+- Todas las personas del mismo espacio ven los eventos, gastos y listas compartidas.
+- La interfaz y las notificaciones respetan el idioma elegido por cada persona.
 
-## Seguridad
+---
 
-- La app no se expone a Internet: Tailscale Serve solo escucha en la interfaz del tailnet.
-- JWT con access token corto, refresh de 180 días, rotación y blacklist.
-- PostgreSQL y Redis no publican puertos al host.
-- El proxy solo publica `127.0.0.1:8088`.
-- `SECRET_KEY`, contraseña de base de datos y claves VAPID viven en `.env` (permisos `600`).
-- Cambia `SEED_PASSWORD` tras el primer acceso si el dispositivo no es de confianza.
+## For developers
 
-## Limitaciones conocidas
+Technical documentation, architecture and local development instructions are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Changes are recorded in [`CHANGELOG.md`](CHANGELOG.md).
 
-- La vista semanal usa columnas con scroll horizontal en pantallas muy pequeñas.
-- La edición de una serie conserva el historial pasado, pero no implementa “solo esta ocurrencia” (excepciones por fecha).
-- Las notificaciones push dependen del navegador; iOS exige PWA instalada.
-- El calendario materializa un año de ocurrencias y el scheduler extiende el horizonte automáticamente.
-- Sin conexión se puede consultar la última agenda cacheada y crear/editar/completar/posponer; los cambios se envían al recuperar red. Los eventos creados offline no admiten acciones hasta sincronizarse y la vista detalle de esos borradores no está disponible.
-- El avatar se sirve desde `/uploads/` (volumen `media`) y se recorta a 512×512 WebP.
-- En la compra offline se guardan listas, productos, cambios de estado y el importe de cierre. La foto del ticket requiere conexión; el importe se puede añadir después.
+## License
+
+Private project. All rights reserved.

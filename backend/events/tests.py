@@ -280,6 +280,37 @@ class EventApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertEqual(response.data["global_status"], "completed")
 
+    def test_shared_completion_requires_every_member(self):
+        carol = User.objects.create_user(
+            username="carol",
+            password="tandem2026",
+            display_name="Carol",
+            couple=self.couple,
+            avatar_color="#0A84FF",
+        )
+        create_response = self._create_shared_event(
+            participant_ids=[self.raquel.id, self.antonio.id, carol.id]
+        )
+        self.assertEqual(create_response.status_code, status.HTTP_201_CREATED)
+        occurrence = (
+            EventOccurrence.objects.filter(event_id=create_response.data["id"])
+            .order_by("starts_at")
+            .first()
+        )
+        self.assertEqual(occurrence.participant_states.count(), 3)
+        url = reverse("occurrence-complete", args=[occurrence.id])
+
+        for user in (self.raquel, self.antonio):
+            self.client.force_authenticate(user)
+            response = self.client.post(url, {"completed": True}, format="json")
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+            self.assertEqual(response.data["global_status"], "in_progress")
+
+        self.client.force_authenticate(carol)
+        response = self.client.post(url, {"completed": True}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data["global_status"], "completed")
+
     def test_individual_event_completes_with_one_person(self):
         starts = timezone.now() + timedelta(days=1)
         response = self.client.post(

@@ -1,15 +1,15 @@
 <div class="page budget-page">
   <header class="page-head">
     <div>
-      <p class="eyebrow">Dinero compartido</p>
-      <h1>Gastos</h1>
+      <p class="eyebrow">{{ 'Dinero compartido' | t }}</p>
+      <h1>{{ 'Gastos' | t }}</h1>
       <p class="page-subtitle">
-        Sobres para guardar dinero por objetivos. Ingresos menos gastos, siempre a la vista.
+        {{ 'Sobres para guardar dinero por objetivos. Ingresos menos gastos, siempre a la vista.' | t }}
       </p>
     </div>
     @if (accounts().length > 0) {
       <div class="total-pill" [class.total-pill--negative]="totalBalance() < 0">
-        <span>Total</span>
+        <span>{{ 'Total' | t }}</span>
         <strong>{{ formatMoney(totalBalance()) }}</strong>
       </div>
     }
@@ -18,12 +18,12 @@
   @if (error()) {
     <div class="inline-error" role="alert">
       <app-icon name="alert" [size]="17" />
-      <span>{{ error() }}</span>
+      <span>{{ error() | t }}</span>
     </div>
   }
 
   <div class="account-strip-wrap">
-    <div class="account-strip" role="tablist" aria-label="Cuentas de gastos">
+    <div class="account-strip" role="tablist" [attr.aria-label]="'Cuentas de gastos' | t">
       @for (account of accounts(); track account.id) {
         <button
           type="button"
@@ -38,11 +38,11 @@
           (pointercancel)="onAccountPointerUp()"
           (pointerleave)="onAccountPointerUp()"
           (contextmenu)="onAccountContextMenu($event, account)"
-          [attr.title]="'Mantén pulsada «' + account.name + '» para editar o borrar'"
+          [attr.title]="('Mantén pulsada «' + account.name + '» para editar o borrar') | t"
         >
           <span class="account-dot"></span>
           <span class="account-copy">
-            <span class="account-name">{{ account.name }}</span>
+            <span class="account-name">{{ account.name | t }}</span>
             <span class="account-balance" [class.negative]="isNegative(account.balance)">
               {{ formatMoney(account.balance) }}
             </span>
@@ -54,23 +54,23 @@
     <button
       type="button"
       class="account-tab account-tab--add"
-      aria-label="Nueva cuenta de gastos"
+      [attr.aria-label]="'Nueva cuenta de gastos' | t"
       (click)="openAccountModal(null)"
     >
       <app-icon name="plus" [size]="19" />
-      <span>Nueva</span>
+      <span>{{ 'Nueva' | t }}</span>
     </button>
   </div>
 
   <p class="gesture-hint">
     <app-icon name="more" [size]="14" />
-    Mantén pulsada una cuenta o un movimiento para editar. Desliza un movimiento para borrarlo.
+    {{ 'Mantén pulsada una cuenta o un movimiento para editar. Desliza un movimiento para borrarlo.' | t }}
   </p>
 
   @if (loading()) {
     <div class="budget-loading">
       <app-icon name="loader" [size]="22" />
-      Cargando cuentas…
+      {{ 'Cargando cuentas…' | t }}
     </div>
   } @else if (accounts().length === 0) {
     <app-empty-state
@@ -80,48 +80,48 @@
     >
       <button class="btn btn--primary" type="button" (click)="openAccountModal(null)">
         <app-icon name="plus" [size]="17" />
-        Crear cuenta
+        {{ 'Crear cuenta' | t }}
       </button>
     </app-empty-state>
   } @else if (activeAccount(); as account) {
     <section class="balance-card" [style.--account]="account.color">
       <div class="balance-main">
-        <span class="balance-label">Queda en {{ account.name }}</span>
+        <span class="balance-label">{{ 'Queda en' | t }} {{ account.name | t }}</span>
         <strong class="balance-value" [class.negative]="isNegative(account.balance)">
           {{ formatMoney(account.balance) }}
         </strong>
         <span class="balance-meta">
           {{ account.transaction_count }}
-          {{ account.transaction_count === 1 ? 'movimiento' : 'movimientos' }}
+          {{ (account.transaction_count === 1 ? 'movimiento' : 'movimientos') | t }}
         </span>
       </div>
       <div class="balance-split">
         <div class="balance-mini balance-mini--income">
-          <span>Ingresos</span>
+          <span>{{ 'Ingresos' | t }}</span>
           <strong>+{{ formatMoney(account.income_total) }}</strong>
         </div>
         <div class="balance-mini balance-mini--expense">
-          <span>Gastos</span>
+          <span>{{ 'Gastos' | t }}</span>
           <strong>−{{ formatMoney(account.expense_total) }}</strong>
         </div>
       </div>
       <div class="balance-actions">
         <button class="btn btn--primary" type="button" (click)="openTransactionModal(null)">
           <app-icon name="plus" [size]="17" />
-          Añadir movimiento
+          {{ 'Añadir movimiento' | t }}
         </button>
         <button class="btn btn--secondary" type="button" (click)="openTags()">
           <app-icon name="tag" [size]="16" />
-          Etiquetas
+          {{ 'Etiquetas' | t }}
         </button>
       </div>
     </section>
 
-    <section class="movements-card" aria-label="Movimientos de la cuenta">
+    <section class="movements-card" [attr.aria-label]="'Movimientos de la cuenta' | t">
       <header class="movements-head">
         <div>
-          <h2>Movimientos</h2>
-          <p>Los gastos se ven en rojo y los ingresos en verde.</p>
+          <h2>{{ 'Movimientos' | t }}</h2>
+          <p>{{ 'Los gastos se ven en rojo y los ingresos en verde.' | t }}</p>
         </div>
         @if (transactionsLoading()) {
           <app-icon name="loader" [size]="18" />
@@ -136,7 +136,7 @@
         >
           <button class="btn btn--primary" type="button" (click)="openTransactionModal(null)">
             <app-icon name="plus" [size]="17" />
-            Añadir movimiento
+            {{ 'Añadir movimiento' | t }}
           </button>
         </app-empty-state>
       } @else {
@@ -150,7 +150,7 @@
               (pointerup)="onTransactionPointerUp($event, transaction)"
               (pointercancel)="onTransactionPointerUp($event, transaction)"
               (contextmenu)="onTransactionContextMenu($event, transaction)"
-              [attr.title]="'Mantén pulsado para editar o desliza para borrar'"
+              [attr.title]="'Mantén pulsado para editar o desliza para borrar' | t"
             >
               <span class="movement-icon">
                 <app-icon
@@ -161,7 +161,7 @@
               <div class="movement-copy">
                 <div class="movement-top">
                   <span class="movement-kind">
-                    {{ transaction.kind === 'income' ? 'Ingreso' : 'Gasto' }}
+                    {{ (transaction.kind === 'income' ? 'Ingreso' : 'Gasto') | t }}
                   </span>
                   <strong
                     class="movement-amount"
@@ -176,7 +176,7 @@
                 <div class="movement-meta">
                   <span class="tag-chip" [style.--tag]="transaction.tag.color">
                     <span class="tag-dot"></span>
-                    {{ transaction.tag.name }}
+                    {{ transaction.tag.name | t }}
                   </span>
                   <span>{{ formatDate(transaction.occurred_on) }}</span>
                 </div>
@@ -209,33 +209,33 @@
     >
       <header class="modal-head">
         <div>
-          <p class="eyebrow">{{ modal.account ? 'Editar sobre' : 'Nuevo sobre' }}</p>
+          <p class="eyebrow">{{ (modal.account ? 'Editar sobre' : 'Nuevo sobre') | t }}</p>
           <h2 id="account-modal-title">
-            {{ modal.account ? modal.account.name : 'Cuenta de gastos' }}
+            {{ (modal.account ? modal.account.name : ('Cuenta de gastos' | t)) }}
           </h2>
         </div>
-        <button class="icon-btn" type="button" aria-label="Cerrar" (click)="closeAccountModal()">
+        <button class="icon-btn" type="button" [attr.aria-label]="'Cerrar' | t" (click)="closeAccountModal()">
           <app-icon name="x" [size]="19" />
         </button>
       </header>
 
       <form [formGroup]="accountForm" (ngSubmit)="saveAccount()" class="modal-form">
         <label class="field">
-          <span class="label">Nombre de la cuenta</span>
+          <span class="label">{{ 'Nombre de la cuenta' | t }}</span>
           <input
             class="input"
             type="text"
             formControlName="name"
-            placeholder="Ocio, Gasolina, Vacaciones…"
+            [placeholder]="'Ocio, Gasolina, Vacaciones…' | t"
             autocomplete="off"
           />
           @if (accountForm.controls.name.touched && accountForm.controls.name.invalid) {
-            <span class="field-error">Escribe un nombre.</span>
+            <span class="field-error">{{ 'Escribe un nombre.' | t }}</span>
           }
         </label>
 
         <div class="field">
-          <span class="label">Color</span>
+          <span class="label">{{ 'Color' | t }}</span>
           <div class="color-row">
             @for (color of colors; track color) {
               <button
@@ -251,7 +251,7 @@
         </div>
 
         @if (formError()) {
-          <p class="form-error" role="alert">{{ formError() }}</p>
+          <p class="form-error" role="alert">{{ formError() | t }}</p>
         }
 
         <div class="modal-actions">
@@ -262,19 +262,19 @@
               (click)="deleteAccount(modal.account)"
             >
               <app-icon name="trash" [size]="16" />
-              Eliminar cuenta
+              {{ 'Eliminar cuenta' | t }}
             </button>
           }
           <span class="modal-spacer"></span>
           <button class="btn btn--secondary" type="button" (click)="closeAccountModal()">
-            Cancelar
+            {{ 'Cancelar' | t }}
           </button>
           <button class="btn btn--primary" type="submit" [disabled]="saving()">
             @if (saving()) {
               <app-icon name="loader" [size]="16" />
-              Guardando…
+              {{ 'Guardando…' | t }}
             } @else {
-              Guardar
+              {{ 'Guardar' | t }}
             }
           </button>
         </div>
@@ -294,18 +294,18 @@
     >
       <header class="modal-head">
         <div>
-          <p class="eyebrow">{{ modal.transaction ? 'Editar movimiento' : 'Nuevo movimiento' }}</p>
+          <p class="eyebrow">{{ (modal.transaction ? 'Editar movimiento' : 'Nuevo movimiento') | t }}</p>
           <h2 id="transaction-modal-title">
-            {{ modal.transaction ? 'Corrige el movimiento' : 'Añade a ' + (activeAccount()?.name ?? '') }}
+            {{ (modal.transaction ? 'Corrige el movimiento' : ('Añade a' | t) + ' ' + (activeAccount()?.name ?? '')) }}
           </h2>
         </div>
-        <button class="icon-btn" type="button" aria-label="Cerrar" (click)="closeTransactionModal()">
+        <button class="icon-btn" type="button" [attr.aria-label]="'Cerrar' | t" (click)="closeTransactionModal()">
           <app-icon name="x" [size]="19" />
         </button>
       </header>
 
       <form [formGroup]="transactionForm" (ngSubmit)="saveTransaction()" class="modal-form">
-        <div class="kind-toggle" role="group" aria-label="Tipo de movimiento">
+        <div class="kind-toggle" role="group" [attr.aria-label]="'Tipo de movimiento' | t">
           <button
             type="button"
             class="kind-option kind-option--expense"
@@ -313,7 +313,7 @@
             (click)="setKind('expense')"
           >
             <app-icon name="arrow-up-right" [size]="17" />
-            Gasto
+            {{ 'Gasto' | t }}
           </button>
           <button
             type="button"
@@ -322,7 +322,7 @@
             (click)="setKind('income')"
           >
             <app-icon name="arrow-down-left" [size]="17" />
-            Ingreso
+            {{ 'Ingreso' | t }}
           </button>
         </div>
 
@@ -339,7 +339,7 @@
         </div>
 
         <label class="field">
-          <span class="label">Etiqueta</span>
+          <span class="label">{{ 'Etiqueta' | t }}</span>
           <div class="tag-picker">
             @for (tag of tags(); track tag.id) {
               <button
@@ -350,33 +350,33 @@
                 (click)="selectTag(tag.id)"
               >
                 <span class="tag-dot"></span>
-                {{ tag.name }}
+                {{ tag.name | t }}
               </button>
             }
             <button type="button" class="tag-option tag-option--manage" (click)="openTags()">
               <app-icon name="plus" [size]="14" />
-              Gestionar
+              {{ 'Gestionar' | t }}
             </button>
           </div>
         </label>
 
         <label class="field">
-          <span class="label">Fecha</span>
+          <span class="label">{{ 'Fecha' | t }}</span>
           <input class="input" type="date" formControlName="occurred_on" />
         </label>
 
         <label class="field">
-          <span class="label">Descripción <span class="optional">(opcional)</span></span>
+          <span class="label">{{ 'Descripción' | t }} <span class="optional">{{ '(opcional)' | t }}</span></span>
           <textarea
             class="input textarea"
             rows="2"
             formControlName="description"
-            placeholder="Cena, gasolina, regalo…"
+            [placeholder]="'Cena, gasolina, regalo…' | t"
           ></textarea>
         </label>
 
         @if (formError()) {
-          <p class="form-error" role="alert">{{ formError() }}</p>
+          <p class="form-error" role="alert">{{ formError() | t }}</p>
         }
 
         <div class="modal-actions">
@@ -387,19 +387,19 @@
               (click)="deleteTransaction(modal.transaction)"
             >
               <app-icon name="trash" [size]="16" />
-              Eliminar
+              {{ 'Eliminar' | t }}
             </button>
           }
           <span class="modal-spacer"></span>
           <button class="btn btn--secondary" type="button" (click)="closeTransactionModal()">
-            Cancelar
+            {{ 'Cancelar' | t }}
           </button>
           <button class="btn btn--primary" type="submit" [disabled]="saving()">
             @if (saving()) {
               <app-icon name="loader" [size]="16" />
-              Guardando…
+              {{ 'Guardando…' | t }}
             } @else {
-              Guardar
+              {{ 'Guardar' | t }}
             }
           </button>
         </div>
@@ -419,11 +419,11 @@
     >
       <header class="modal-head">
         <div>
-          <p class="eyebrow">Configuración</p>
-          <h2 id="tags-modal-title">Etiquetas de gastos</h2>
-          <p class="modal-subtitle">Nombre y color para clasificar cada movimiento.</p>
+          <p class="eyebrow">{{ 'Configuración' | t }}</p>
+          <h2 id="tags-modal-title">{{ 'Etiquetas de gastos' | t }}</h2>
+          <p class="modal-subtitle">{{ 'Nombre y color para clasificar cada movimiento.' | t }}</p>
         </div>
-        <button class="icon-btn" type="button" aria-label="Cerrar" (click)="closeTags()">
+        <button class="icon-btn" type="button" [attr.aria-label]="'Cerrar' | t" (click)="closeTags()">
           <app-icon name="x" [size]="19" />
         </button>
       </header>
@@ -433,13 +433,13 @@
           <div class="tag-row">
             <span class="tag-chip" [style.--tag]="tag.color">
               <span class="tag-dot"></span>
-              {{ tag.name }}
+              {{ tag.name | t }}
             </span>
             <span class="tag-row-actions">
               <button
                 type="button"
                 class="icon-btn icon-btn--sm"
-                aria-label="Editar etiqueta"
+                [attr.aria-label]="'Editar etiqueta' | t"
                 (click)="editTag(tag)"
               >
                 <app-icon name="edit" [size]="15" />
@@ -447,7 +447,7 @@
               <button
                 type="button"
                 class="icon-btn icon-btn--sm danger"
-                aria-label="Eliminar etiqueta"
+                [attr.aria-label]="'Eliminar etiqueta' | t"
                 (click)="deleteTag(tag)"
               >
                 <app-icon name="trash" [size]="15" />
@@ -458,13 +458,13 @@
       </div>
 
       <form [formGroup]="tagForm" (ngSubmit)="saveTag()" class="tag-form">
-        <p class="label">{{ editingTag() ? 'Editar etiqueta' : 'Nueva etiqueta' }}</p>
+        <p class="label">{{ (editingTag() ? 'Editar etiqueta' : 'Nueva etiqueta') | t }}</p>
         <div class="tag-form-row">
           <input
             class="input"
             type="text"
             formControlName="name"
-            placeholder="Nombre de la etiqueta"
+            [placeholder]="'Nombre de la etiqueta' | t"
             autocomplete="off"
           />
           <div class="color-row color-row--compact">
@@ -481,21 +481,21 @@
           </div>
         </div>
         @if (formError()) {
-          <p class="form-error" role="alert">{{ formError() }}</p>
+          <p class="form-error" role="alert">{{ formError() | t }}</p>
         }
         <div class="modal-actions">
           @if (editingTag()) {
             <button class="btn btn--ghost" type="button" (click)="cancelTagEdit()">
-              Cancelar edición
+              {{ 'Cancelar edición' | t }}
             </button>
           }
           <span class="modal-spacer"></span>
           <button class="btn btn--primary" type="submit" [disabled]="saving()">
             @if (saving()) {
               <app-icon name="loader" [size]="16" />
-              Guardando…
+              {{ 'Guardando…' | t }}
             } @else {
-              {{ editingTag() ? 'Guardar etiqueta' : 'Añadir etiqueta' }}
+              {{ (editingTag() ? 'Guardar etiqueta' : 'Añadir etiqueta') | t }}
             }
           </button>
         </div>

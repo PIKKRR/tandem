@@ -6,15 +6,17 @@ import { formatSnooze, formatTime } from '../core/date.util';
 import { EventService } from '../core/event.service';
 import { Occurrence, ParticipantState, statusLabel, typeColor, typeIcon } from '../core/models';
 import { OfflineService } from '../core/offline.service';
+import { I18nService } from '../core/i18n.service';
 import { SnoozeService } from '../core/snooze.service';
 import { ToastService } from '../core/toast.service';
 import { AvatarComponent } from './avatar.component';
 import { IconComponent } from './icon.component';
+import { TranslatePipe } from './translate.pipe';
 
 @Component({
   selector: 'app-occurrence-card',
   standalone: true,
-  imports: [RouterLink, IconComponent, AvatarComponent],
+  imports: [RouterLink, IconComponent, AvatarComponent, TranslatePipe],
   template: `
     <article
       class="occurrence"
@@ -24,7 +26,7 @@ import { IconComponent } from './icon.component';
     >
       @if (!compact()) {
         <div class="time-rail">
-          <span class="time">{{ occurrence().all_day ? 'Día' : time() }}</span>
+          <span class="time">{{ occurrence().all_day ? ('Día' | t) : time() }}</span>
           @if (endTime(); as end) {
             <span class="end-time">{{ end }}</span>
           }
@@ -34,7 +36,7 @@ import { IconComponent } from './icon.component';
         </span>
       } @else {
         <span class="compact-dot"></span>
-        <span class="compact-time">{{ compactTime() }}</span>
+        <span class="compact-time">{{ compactTime() | t }}</span>
       }
 
       <div class="body">
@@ -55,26 +57,26 @@ import { IconComponent } from './icon.component';
               [class.status--completed]="occurrence().global_status === 'completed'"
               [class.status--progress]="occurrence().global_status === 'in_progress'"
               [class.status--snoozed]="occurrence().my_status === 'snoozed'"
-              >{{ globalLabel() }}</span
+              >{{ globalLabel() | t }}</span
             >
           }
         </div>
 
         @if (!compact()) {
           <div class="meta">
-            <span class="meta-type">{{ occurrence().type_label }}</span>
+            <span class="meta-type">{{ occurrence().type_label | t }}</span>
             @if (occurrence().location) {
               <span class="meta-sep">·</span>
               <span class="meta-location">{{ occurrence().location }}</span>
             }
             @if (occurrence().is_recurring) {
               <span class="meta-sep">·</span>
-              <span>Se repite</span>
+              <span>{{ 'Se repite' | t }}</span>
             }
           </div>
 
           @if (occurrence().is_shared) {
-            <div class="participants" aria-label="Estado de cada persona">
+            <div class="participants" [attr.aria-label]="'Estado de cada persona' | t">
               @for (state of occurrence().participant_states; track state.user.id) {
                 <span
                   class="participant"
@@ -113,7 +115,7 @@ import { IconComponent } from './icon.component';
           @if (pendingSync()) {
             <p class="sync-note">
               <app-icon name="wifi-off" [size]="14" />
-              Pendiente de sincronizar
+              {{ 'Pendiente de sincronizar' | t }}
             </p>
           }
         }
@@ -125,8 +127,8 @@ import { IconComponent } from './icon.component';
             <button
               type="button"
               class="icon-btn"
-              [attr.aria-label]="'Posponer ' + occurrence().title"
-              title="Posponer"
+              [attr.aria-label]="snoozeAria()"
+              [attr.title]="'Posponer' | t"
               (click)="snooze()"
             >
               <app-icon name="clock" [size]="18" />
@@ -137,14 +139,8 @@ import { IconComponent } from './icon.component';
               type="button"
               class="icon-btn complete-btn"
               [class.complete-btn--done]="occurrence().my_status === 'completed'"
-              [attr.aria-label]="
-                occurrence().my_status === 'completed'
-                  ? 'Desmarcar ' + occurrence().title
-                  : 'Marcar como completado ' + occurrence().title
-              "
-              [attr.title]="
-                occurrence().my_status === 'completed' ? 'Desmarcar' : 'Completar'
-              "
+              [attr.aria-label]="completeAria()"
+              [attr.title]="(occurrence().my_status === 'completed' ? 'Desmarcar' : 'Completar') | t"
               [disabled]="busy()"
               (click)="toggleComplete()"
             >
@@ -442,6 +438,7 @@ export class OccurrenceCardComponent {
   private snoozeService = inject(SnoozeService);
   private toast = inject(ToastService);
   private offline = inject(OfflineService);
+  private i18n = inject(I18nService);
   readonly busy = signal(false);
   readonly pendingSync = computed(() => this.occurrence().id < 0);
 
@@ -469,7 +466,19 @@ export class OccurrenceCardComponent {
   }
 
   participantTitle(state: ParticipantState): string {
-    return `${state.user.name}: ${statusLabel(state.effective_status)}`;
+    return `${state.user.name}: ${this.i18n.t(statusLabel(state.effective_status))}`;
+  }
+
+  snoozeAria(): string {
+    return `${this.i18n.t('Posponer')} ${this.occurrence().title}`;
+  }
+
+  completeAria(): string {
+    const verb =
+      this.occurrence().my_status === 'completed'
+        ? this.i18n.t('Desmarcar')
+        : this.i18n.t('Marcar como completado');
+    return `${verb} ${this.occurrence().title}`;
   }
 
   snooze(): void {

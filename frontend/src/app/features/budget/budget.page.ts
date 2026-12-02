@@ -14,6 +14,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { apiErrorMessage } from '../../core/api.util';
 import { BudgetService } from '../../core/budget.service';
 import { ConfirmService } from '../../core/confirm.service';
+import { I18nService } from '../../core/i18n.service';
 import { toDateInput } from '../../core/date.util';
 import {
   BudgetAccount,
@@ -27,6 +28,7 @@ import { ToastService } from '../../core/toast.service';
 import { AvatarComponent } from '../../shared/avatar.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { IconComponent } from '../../shared/icon.component';
+import { TranslatePipe } from '../../shared/translate.pipe';
 
 const COLORS = ['#FF9F0A', '#0A84FF', '#BF5AF2', '#30D158', '#FF375F', '#8E8E93'];
 
@@ -39,12 +41,14 @@ const COLORS = ['#FF9F0A', '#0A84FF', '#BF5AF2', '#30D158', '#FF375F', '#8E8E93'
     IconComponent,
     AvatarComponent,
     EmptyStateComponent,
+    TranslatePipe,
   ],
   templateUrl: './budget.page.html',
   styleUrl: './budget.page.css',
 })
 export class BudgetPage implements OnInit {
   private budget = inject(BudgetService);
+  private i18n = inject(I18nService);
   private refreshService = inject(RefreshService);
   private quickAdd = inject(QuickAddService);
   private confirm = inject(ConfirmService);
@@ -241,7 +245,9 @@ export class BudgetPage implements OnInit {
   async deleteAccount(account: BudgetAccount): Promise<void> {
     const confirmed = await this.confirm.ask({
       title: 'Eliminar cuenta',
-      message: `Se borrarán también todos los movimientos de «${account.name}».`,
+      message: this.i18n.t('Se borrarán también todos los movimientos de «{name}».', {
+        name: account.name,
+      }),
       confirmLabel: 'Eliminar',
       danger: true,
     });
@@ -350,7 +356,10 @@ export class BudgetPage implements OnInit {
   async deleteTransaction(transaction: BudgetTransaction): Promise<void> {
     const confirmed = await this.confirm.ask({
       title: 'Eliminar movimiento',
-      message: `¿Borrar este ${transaction.kind === 'income' ? 'ingreso' : 'gasto'} de ${this.formatMoney(transaction.amount)}?`,
+      message: this.i18n.t('¿Borrar este {kind} de {amount}?', {
+        kind: this.i18n.t(transaction.kind === 'income' ? 'ingreso' : 'gasto'),
+        amount: this.formatMoney(transaction.amount),
+      }),
       confirmLabel: 'Eliminar',
       danger: true,
     });
@@ -421,7 +430,7 @@ export class BudgetPage implements OnInit {
   async deleteTag(tag: BudgetTag): Promise<void> {
     const confirmed = await this.confirm.ask({
       title: 'Eliminar etiqueta',
-      message: `¿Borrar la etiqueta «${tag.name}»?`,
+      message: this.i18n.t('¿Borrar la etiqueta «{name}»?', { name: tag.name }),
       confirmLabel: 'Eliminar',
       danger: true,
     });
@@ -459,7 +468,7 @@ export class BudgetPage implements OnInit {
 
   formatMoney(value: string | number): string {
     const amount = typeof value === 'number' ? value : Number(value);
-    return new Intl.NumberFormat('es-ES', {
+    return new Intl.NumberFormat(this.i18n.locale(), {
       style: 'currency',
       currency: 'EUR',
     }).format(Number.isFinite(amount) ? amount : 0);
@@ -471,7 +480,7 @@ export class BudgetPage implements OnInit {
   }
 
   formatDate(value: string): string {
-    return new Intl.DateTimeFormat('es-ES', {
+    return new Intl.DateTimeFormat(this.i18n.locale(), {
       day: '2-digit',
       month: 'short',
       year: 'numeric',

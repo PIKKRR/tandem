@@ -1,9 +1,9 @@
 <div class="page settings-page">
   <header class="page-head">
     <div>
-      <p class="eyebrow">Tu cuenta</p>
-      <h1>Ajustes</h1>
-      <p class="page-subtitle">Perfil, espacio compartido, tema y notificaciones.</p>
+      <p class="eyebrow">{{ 'Tu cuenta' | t }}</p>
+      <h1>{{ 'Ajustes' | t }}</h1>
+      <p class="page-subtitle">{{ 'Perfil, espacio compartido, tema y notificaciones.' | t }}</p>
     </div>
   </header>
 
@@ -40,10 +40,10 @@
         >
           @if (avatarBusy()) {
             <app-icon name="loader" [size]="15" />
-            Subiendo…
+            {{ 'Subiendo…' | t }}
           } @else {
             <app-icon name="camera" [size]="16" />
-            {{ user.avatar_url ? 'Cambiar foto' : 'Subir foto' }}
+            {{ (user.avatar_url ? 'Cambiar foto' : 'Subir foto') | t }}
           }
         </button>
         @if (user.avatar_url) {
@@ -53,23 +53,23 @@
             [disabled]="avatarBusy()"
             (click)="removeAvatar()"
           >
-            Quitar foto
+            {{ 'Quitar foto' | t }}
           </button>
         }
-        <span class="hint">JPG, PNG o WebP · máximo 5 MB. Se recorta en cuadrado.</span>
+        <span class="hint">{{ 'JPG, PNG o WebP · máximo 5 MB. Se recorta en cuadrado.' | t }}</span>
       </div>
 
       <form [formGroup]="form" (ngSubmit)="saveProfile()" class="profile-form">
         <label class="field">
-          <span class="label">Nombre visible</span>
+          <span class="label">{{ 'Nombre visible' | t }}</span>
           <input class="input" type="text" formControlName="display_name" autocomplete="name" />
           @if (form.controls.display_name.touched && form.controls.display_name.invalid) {
-            <span class="field-error">Escribe tu nombre.</span>
+            <span class="field-error">{{ 'Escribe tu nombre.' | t }}</span>
           }
         </label>
 
         <div class="field">
-          <span class="label">Color de tu avatar</span>
+          <span class="label">{{ 'Color de tu avatar' | t }}</span>
           <div class="color-row">
             @for (color of colors; track color) {
               <button
@@ -86,7 +86,7 @@
         </div>
 
         <label class="field">
-          <span class="label">Zona horaria</span>
+          <span class="label">{{ 'Zona horaria' | t }}</span>
           <select class="select" formControlName="timezone">
             @for (zone of timezones; track zone) {
               <option [value]="zone">{{ zone }}</option>
@@ -98,9 +98,9 @@
           <button class="btn btn--primary" type="submit" [disabled]="savingProfile() || form.pristine">
             @if (savingProfile()) {
               <app-icon name="loader" [size]="17" />
-              Guardando…
+              {{ 'Guardando…' | t }}
             } @else {
-              Guardar cambios
+              {{ 'Guardar cambios' | t }}
             }
           </button>
         </div>
@@ -111,8 +111,8 @@
   <section class="settings-card">
     <header class="settings-head">
       <div>
-        <h2>Nuestro espacio</h2>
-        <p>Compartido solo por las dos personas del espacio.</p>
+        <h2>{{ 'Nuestro espacio' | t }}</h2>
+        <p>{{ 'Compartido por todas las personas del espacio.' | t }}</p>
       </div>
       <app-icon name="users" [size]="20" />
     </header>
@@ -120,14 +120,14 @@
     @if (couple(); as couple) {
       <div class="invite-box">
         <div>
-          <p class="label">Código de invitación</p>
+          <p class="label">{{ 'Código de invitación' | t }}</p>
           <p class="invite-code">{{ couple.invite_code }}</p>
-          <p class="hint">Compártelo solo con la persona que quieras invitar.</p>
+          <p class="hint">{{ 'Compártelo solo con quien quieras invitar.' | t }}</p>
         </div>
         <div class="invite-actions">
           <button class="btn btn--secondary btn--sm" type="button" (click)="copyInvite()">
             <app-icon [name]="copied() ? 'check' : 'copy'" [size]="16" />
-            {{ copied() ? 'Copiado' : 'Copiar' }}
+            {{ (copied() ? 'Copiado' : 'Copiar') | t }}
           </button>
           <button
             class="btn btn--ghost btn--sm"
@@ -136,7 +136,7 @@
             (click)="rotateInvite()"
           >
             <app-icon name="refresh" [size]="15" />
-            Renovar
+            {{ 'Renovar' | t }}
           </button>
         </div>
       </div>
@@ -154,14 +154,14 @@
               <span class="member-name">
                 {{ member.name }}
                 @if (member.id === auth.user()?.id) {
-                  <span class="you-badge">Tú</span>
+                  <span class="you-badge">{{ 'Tú' | t }}</span>
                 }
               </span>
               <span class="member-user">&#64;{{ member.username }}</span>
             </div>
             <span class="member-state">
               <app-icon name="check-circle" [size]="16" />
-              En el espacio
+              {{ 'En el espacio' | t }}
             </span>
           </div>
         }
@@ -172,18 +172,18 @@
   <section class="settings-card">
     <header class="settings-head">
       <div>
-        <h2>Etiquetas de gastos</h2>
-        <p>Nombre y color para clasificar los movimientos de los sobres.</p>
+        <h2>{{ 'Etiquetas de gastos' | t }}</h2>
+        <p>{{ 'Nombre y color para clasificar los movimientos de los sobres.' | t }}</p>
       </div>
       <app-icon name="tag" [size]="20" />
     </header>
     <p class="settings-note">
-      Las etiquetas son compartidas. Puedes crear, editar o borrar las que no estén en uso.
+      {{ 'Las etiquetas son compartidas. Puedes crear, editar o borrar las que no estén en uso.' | t }}
     </p>
     <div class="settings-actions">
       <a class="btn btn--secondary btn--sm" routerLink="/gastos" [queryParams]="{ tags: 1 }">
         <app-icon name="tag" [size]="15" />
-        Gestionar etiquetas
+        {{ 'Gestionar etiquetas' | t }}
       </a>
     </div>
   </section>
@@ -191,12 +191,39 @@
   <section class="settings-card">
     <header class="settings-head">
       <div>
-        <h2>Apariencia</h2>
-        <p>El tema se guarda en este dispositivo.</p>
+        <h2>{{ 'Idioma' | t }}</h2>
+        <p>{{ 'El idioma se guarda en tu perfil.' | t }}</p>
+      </div>
+      <app-icon name="globe" [size]="20" />
+    </header>
+    <div class="theme-options" role="radiogroup" [attr.aria-label]="'Idioma de la aplicación' | t">
+      @for (option of languages; track option.value) {
+        <button
+          type="button"
+          class="theme-option"
+          [class.theme-option--active]="i18n.language() === option.value"
+          role="radio"
+          [attr.aria-checked]="i18n.language() === option.value"
+          (click)="changeLanguage(option.value)"
+        >
+          <span class="theme-swatch">
+            <span class="lang-code">{{ option.value.toUpperCase() }}</span>
+          </span>
+          {{ option.label | t }}
+        </button>
+      }
+    </div>
+  </section>
+
+  <section class="settings-card">
+    <header class="settings-head">
+      <div>
+        <h2>{{ 'Apariencia' | t }}</h2>
+        <p>{{ 'El tema se guarda en este dispositivo.' | t }}</p>
       </div>
       <app-icon [name]="theme.preference() === 'auto' ? 'monitor' : theme.preference() === 'dark' ? 'moon' : 'sun'" [size]="20" />
     </header>
-    <div class="theme-options" role="radiogroup" aria-label="Tema de la aplicación">
+    <div class="theme-options" role="radiogroup" [attr.aria-label]="'Tema de la aplicación' | t">
       @for (option of themeOptions; track option.value) {
         <button
           type="button"
@@ -209,7 +236,7 @@
           <span class="theme-swatch" [class.theme-swatch--dark]="option.value === 'dark'">
             <app-icon [name]="option.icon" [size]="18" />
           </span>
-          {{ option.label }}
+          {{ option.label | t }}
         </button>
       }
     </div>
@@ -218,8 +245,8 @@
   <section class="settings-card">
     <header class="settings-head">
       <div>
-        <h2>Notificaciones</h2>
-        <p>Avisos push nativos, sin Firebase ni terceros.</p>
+        <h2>{{ 'Notificaciones' | t }}</h2>
+        <p>{{ 'Avisos push nativos, sin Firebase ni terceros.' | t }}</p>
       </div>
       <app-icon name="bell" [size]="20" />
     </header>
@@ -237,14 +264,12 @@
 
     @if (push.state() === 'unsupported') {
       <p class="settings-note">
-        En iPhone, instala primero Tandem en la pantalla de inicio y abre la app desde ahí. Las
-        notificaciones web solo funcionan en modo app instalada (iOS 16.4 o superior) y sobre HTTPS.
+        {{ 'En iPhone, instala primero Tandem en la pantalla de inicio y abre la app desde ahí. Las notificaciones web solo funcionan en modo app instalada (iOS 16.4 o superior) y sobre HTTPS.' | t }}
       </p>
     }
     @if (push.state() === 'denied') {
       <p class="settings-note">
-        Has bloqueado las notificaciones. Actívalas desde los ajustes del navegador o del sistema
-        para este sitio y vuelve a intentarlo.
+        {{ 'Has bloqueado las notificaciones. Actívalas desde los ajustes del navegador o del sistema para este sitio y vuelve a intentarlo.' | t }}
       </p>
     }
 
@@ -252,16 +277,16 @@
       @if (canEnablePush()) {
         <button class="btn btn--primary" type="button" [disabled]="pushBusy()" (click)="enablePush()">
           <app-icon name="bell" [size]="17" />
-          Activar notificaciones
+          {{ 'Activar notificaciones' | t }}
         </button>
       }
       @if (push.state() === 'subscribed') {
         <button class="btn btn--secondary" type="button" [disabled]="pushBusy()" (click)="testPush()">
           <app-icon name="bell" [size]="17" />
-          Probar
+          {{ 'Probar' | t }}
         </button>
         <button class="btn btn--ghost" type="button" [disabled]="pushBusy()" (click)="disablePush()">
-          Desactivar en este dispositivo
+          {{ 'Desactivar en este dispositivo' | t }}
         </button>
       }
     </div>
@@ -269,25 +294,25 @@
     @if (install.canInstall()) {
       <div class="install-box">
         <div>
-          <strong>Instala Tandem en este dispositivo</strong>
-          <p>Se abre a pantalla completa y las notificaciones funcionan mejor.</p>
+          <strong>{{ 'Instala Tandem en este dispositivo' | t }}</strong>
+          <p>{{ 'Se abre a pantalla completa y las notificaciones funcionan mejor.' | t }}</p>
         </div>
         <button class="btn btn--secondary btn--sm" type="button" (click)="installApp()">
           <app-icon name="download" [size]="15" />
-          Instalar
+          {{ 'Instalar' | t }}
         </button>
       </div>
     } @else if (install.isIos && !install.installed()) {
       <div class="install-box">
         <div>
-          <strong>Para instalar en iPhone</strong>
-          <p>Abre esta página en Safari, toca Compartir y elige “Añadir a pantalla de inicio”.</p>
+          <strong>{{ 'Para instalar en iPhone' | t }}</strong>
+          <p>{{ 'Abre esta página en Safari, toca Compartir y elige “Añadir a pantalla de inicio”.' | t }}</p>
         </div>
         <app-icon name="share" [size]="20" />
       </div>
     } @else if (install.installed()) {
       <p class="settings-note settings-note--ok">
-        <app-icon name="check-circle" [size]="16" /> Tandem está instalada como app.
+        <app-icon name="check-circle" [size]="16" /> {{ 'Tandem está instalada como app.' | t }}
       </p>
     }
   </section>
@@ -295,31 +320,30 @@
   <section class="settings-card">
     <header class="settings-head">
       <div>
-        <h2>Cuenta</h2>
-        <p>Sesión y seguridad de este dispositivo.</p>
+        <h2>{{ 'Cuenta' | t }}</h2>
+        <p>{{ 'Sesión y seguridad de este dispositivo.' | t }}</p>
       </div>
       <app-icon name="lock" [size]="20" />
     </header>
     <div class="account-row">
       <div>
-        <span class="label">Usuario</span>
+        <span class="label">{{ 'Usuario' | t }}</span>
         <p class="account-value">&#64;{{ auth.user()?.username }}</p>
       </div>
       <button class="btn btn--danger-ghost" type="button" (click)="logout()">
         <app-icon name="log-out" [size]="17" />
-        Cerrar sesión
+        {{ 'Cerrar sesión' | t }}
       </button>
     </div>
     <p class="settings-note">
-      Tandem guarda la sesión con un refresh token de larga duración para que no tengas que entrar
-      cada vez. Al cerrar sesión se elimina de este dispositivo.
+      {{ 'Tandem guarda la sesión con un refresh token de larga duración para que no tengas que entrar cada vez. Al cerrar sesión se elimina de este dispositivo.' | t }}
     </p>
 
     <form class="password-form" [formGroup]="passwordForm" (ngSubmit)="changePassword()">
-      <h3>Cambiar contraseña</h3>
+      <h3>{{ 'Cambiar contraseña' | t }}</h3>
       <div class="password-grid">
         <label class="field">
-          <span class="label">Contraseña actual</span>
+          <span class="label">{{ 'Contraseña actual' | t }}</span>
           <input
             class="input"
             type="password"
@@ -328,7 +352,7 @@
           />
         </label>
         <label class="field">
-          <span class="label">Nueva contraseña</span>
+          <span class="label">{{ 'Nueva contraseña' | t }}</span>
           <input
             class="input"
             type="password"
@@ -339,11 +363,11 @@
             passwordForm.controls.new_password.touched &&
             passwordForm.controls.new_password.invalid
           ) {
-            <span class="field-error">Mínimo 8 caracteres.</span>
+            <span class="field-error">{{ 'Mínimo 8 caracteres.' | t }}</span>
           }
         </label>
         <label class="field">
-          <span class="label">Repetir nueva contraseña</span>
+          <span class="label">{{ 'Repetir nueva contraseña' | t }}</span>
           <input
             class="input"
             type="password"
@@ -356,9 +380,9 @@
         <button class="btn btn--secondary" type="submit" [disabled]="savingPassword()">
           @if (savingPassword()) {
             <app-icon name="loader" [size]="16" />
-            Cambiando…
+            {{ 'Cambiando…' | t }}
           } @else {
-            Cambiar contraseña
+            {{ 'Cambiar contraseña' | t }}
           }
         </button>
       </div>
@@ -366,7 +390,7 @@
   </section>
 
   <footer class="settings-footer">
-    <span>Tandem · Hecho para dos</span>
+    <span>{{ 'Tandem · Hecho para compartir' | t }}</span>
     <span>v1.0.0</span>
   </footer>
 </div>

@@ -1,34 +1,25 @@
-"""Genera un .env de producción listo para Tandem.
+"""Genera un .env listo para Tandem.
 
-Uso:
-    python scripts/bootstrap_env.py --hostname raspberrypi.tailxxxx.ts.net --port 8444
+Uso local (HTTP, sin Tailscale):
+    python scripts/bootstrap_env.py --local
+
+Uso con Tailscale Serve (HTTPS):
+    python scripts/bootstrap_env.py --hostname mi-pc.tailxxxx.ts.net --port 8444
 """
 
 from __future__ import annotations
 
 import argparse
-import base64
 import re
 import secrets
+import sys
 from pathlib import Path
 
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import ec
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from vapid import generate as generate_vapid  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-
-
-def vapid_keys() -> tuple[str, str]:
-    private_key = ec.generate_private_key(ec.SECP256R1())
-    private_pem = private_key.private_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PrivateFormat.PKCS8,
-        encryption_algorithm=serialization.NoEncryption(),
-    ).decode()
-    numbers = private_key.public_key().public_numbers()
-    raw = b"\x04" + numbers.x.to_bytes(32, "big") + numbers.y.to_bytes(32, "big")
-    public_b64 = base64.urlsafe_b64encode(raw).decode().rstrip("=")
-    return public_b64, private_pem
 
 
 def replace_line(text: str, key: str, value: str) -> str:
@@ -41,8 +32,22 @@ def replace_line(text: str, key: str, value: str) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--hostname", required=True, help="Nombre MagicDNS del servidor")
-    parser.add_argument("--port", type=int, default=8444, help="Puerto HTTPS de Tailscale Serve")
+    parser.add_argument(
+        "--hostname",
+        default="localhost",
+        help="Nombre o IP por el que se abrirá Tandem (por defecto localhost)",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=8088,
+        help="Puerto público. Con Tailscale Serve suele ser 8444; en local, 8088",
+    )
+    parser.add_argument(
+        "--local",
+        action="store_true",
+        help="Configuración para abrir en http://localhost:8088 sin HTTPS",
+    )
     parser.add_argument("--output", type=Path, default=ROOT / ".env")
     parser.add_argument("--force", action="store_true", help="Sobrescribe un .env existente")
     args = parser.parse_args()
@@ -53,22 +58,32 @@ def main() -> None:
     template = (ROOT / ".env.example").read_text(encoding="utf-8")
     postgres_password = secrets.token_urlsafe(24)
     secret_key = secrets.token_hex(48)
-    public_key, private_pem = vapid_keys()
-    origin = f"https://{args.hostname}:{args.port}"
+    public_key, private_pem = generate_vapid()
+
+    if args.local:
+        hostname = args.hostname
+        port = args.port
+        origin = f"http://{hostname}:{port}"
+        allowed_hosts = f"localhost,127.0.0.1,backend,frontend,proxy,{hostname}"
+        csrf_origins = origin
+        secure_cookies = "false"
+        proxy_port = str(port)
+        bind = "127.0.0.1" if hostname in {"localhost", "127.0.0.1"} else "0.0.0.0"
+    else:
+        hostname = args.hostname
+        port = args.port
+        origin = f"https://{hostname}:{port}"
+        allowed_hosts = f"localhost,127.0.0.1,backend,frontend,proxy,{hostname},.ts.net"
+        csrf_origins = f"{origin},https://{hostname},https://*.ts.net,https://*.ts.net:{port}"
+        secure_cookies = "true"
+        proxy_port = "8088"
+        bind = "127.0.0.1"
 
     text = template
     text = replace_line(text, "DJANGO_SECRET_KEY", secret_key)
-    text = replace_line(
-        text,
-        "DJANGO_ALLOWED_HOSTS",
-        f"localhost,127.0.0.1,backend,frontend,proxy,{args.hostname},.ts.net",
-    )
-    text = replace_line(
-        text,
-        "DJANGO_CSRF_TRUSTED_ORIGINS",
-        f"{origin},https://{args.hostname},https://*.ts.net,https://*.ts.net:{args.port}",
-    )
-    text = replace_line(text, "DJANGO_SECURE_COOKIES", "true")
+    text = replace_line(text, "DJANGO_ALLOWED_HOSTS", allowed_hosts)
+    text = replace_line(text, "DJANGO_CSRF_TRUSTED_ORIGINS", csrf_origins)
+    text = replace_line(text, "DJANGO_SECURE_COOKIES", secure_cookies)
     text = replace_line(text, "APP_BASE_URL", origin)
     text = replace_line(text, "POSTGRES_PASSWORD", postgres_password)
     text = replace_line(
@@ -82,14 +97,15 @@ def main() -> None:
         "VAPID_PRIVATE_KEY",
         '"' + private_pem.replace("\n", "\\n") + '"',
     )
-    text = replace_line(text, "VAPID_SUBJECT", "mailto:tandem@example.com")
-    text = replace_line(text, "TANDEM_PORT", "8088")
+    text = replace_line(text, "VAPID_SUBJECT", "mailto:admin@example.com")
+    text = replace_line(text, "TANDEM_BIND", bind)
+    text = replace_line(text, "TANDEM_PORT", proxy_port)
+    text = replace_line(text, "ALLOW_NEW_COUPLES", "false")
 
     with args.output.open("w", encoding="utf-8", newline="\n") as handle:
         handle.write(text)
-    print(f"Escrito {args.output}")
+    print(f"Escrito / written: {args.output}")
     print(f"URL: {origin}")
-    print(f"Host: {args.hostname}")
 
 
 if __name__ == "__main__":

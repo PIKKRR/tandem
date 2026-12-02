@@ -5,6 +5,7 @@ import { Subscription, interval } from 'rxjs';
 import { apiErrorMessage } from '../../core/api.util';
 import { dayHeading, formatDateShort, startOfDay, toDateInput } from '../../core/date.util';
 import { EventService } from '../../core/event.service';
+import { I18nService } from '../../core/i18n.service';
 import { AgendaFilter, Occurrence } from '../../core/models';
 import { OfflineService } from '../../core/offline.service';
 import { RealtimeService } from '../../core/realtime.service';
@@ -12,6 +13,7 @@ import { RefreshService } from '../../core/refresh.service';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { IconComponent } from '../../shared/icon.component';
 import { OccurrenceCardComponent } from '../../shared/occurrence-card.component';
+import { TranslatePipe } from '../../shared/translate.pipe';
 
 interface AgendaGroup {
   key: string;
@@ -36,6 +38,7 @@ const FILTERS: { value: AgendaFilter; label: string; icon: string }[] = [
     IconComponent,
     OccurrenceCardComponent,
     EmptyStateComponent,
+    TranslatePipe,
   ],
   templateUrl: './agenda.page.html',
   styleUrl: './agenda.page.css',
@@ -45,6 +48,7 @@ export class AgendaPage implements OnInit, OnDestroy {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private refreshService = inject(RefreshService);
+  private i18n = inject(I18nService);
   readonly realtime = inject(RealtimeService);
   readonly offline = inject(OfflineService);
 
@@ -54,7 +58,10 @@ export class AgendaPage implements OnInit, OnDestroy {
   readonly error = signal('');
   readonly filter = signal<AgendaFilter>('upcoming');
   readonly filters = FILTERS;
-  readonly groups = computed(() => this.groupOccurrences(this.occurrences()));
+  readonly groups = computed(() => {
+    this.i18n.language();
+    return this.groupOccurrences(this.occurrences());
+  });
   readonly total = computed(() => this.occurrences().length);
   readonly filterLabel = computed(
     () => this.filters.find((item) => item.value === this.filter())?.label ?? 'Próximos',

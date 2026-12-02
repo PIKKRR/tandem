@@ -13,16 +13,17 @@ def generate_invite_code() -> str:
 
 
 class Couple(models.Model):
-    """Espacio privado compartido por dos personas."""
+    """Espacio privado compartido por todas las personas del hogar."""
 
     name = models.CharField(max_length=80, default="Nuestro espacio")
     invite_code = models.CharField(max_length=12, unique=True, blank=True)
+    invite_code_single_use = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        verbose_name = "pareja"
-        verbose_name_plural = "parejas"
+        verbose_name = "espacio"
+        verbose_name_plural = "espacios"
 
     def __str__(self) -> str:
         return self.name
@@ -35,13 +36,9 @@ class Couple(models.Model):
             self.invite_code = code
         super().save(*args, **kwargs)
 
-    @property
-    def is_full(self) -> bool:
-        return self.members.count() >= 2
-
 
 class User(AbstractUser):
-    """Usuario de Tandem. `display_name` es el nombre que ve la pareja."""
+    """Usuario de Tandem. `display_name` es el nombre que ve el resto del espacio."""
 
     couple = models.ForeignKey(
         Couple,
@@ -54,6 +51,11 @@ class User(AbstractUser):
     avatar_color = models.CharField(max_length=7, default="#0A84FF")
     avatar = models.ImageField(upload_to="avatars/", null=True, blank=True)
     timezone = models.CharField(max_length=64, default="Europe/Madrid")
+    language = models.CharField(
+        max_length=2,
+        choices=(("es", "Español"), ("en", "English")),
+        default="es",
+    )
     push_enabled = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

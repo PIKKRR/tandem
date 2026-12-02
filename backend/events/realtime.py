@@ -7,7 +7,7 @@ logger = logging.getLogger(__name__)
 
 
 def broadcast_couple(couple_id: int, payload: dict) -> None:
-    """Envía un evento a todos los dispositivos conectados de la pareja."""
+    """Envía un evento a todos los dispositivos conectados del espacio."""
 
     layer = get_channel_layer()
     if not layer:

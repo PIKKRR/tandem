@@ -2,11 +2,12 @@ import { Component, inject } from '@angular/core';
 
 import { ToastService } from '../core/toast.service';
 import { IconComponent } from './icon.component';
+import { TranslatePipe } from './translate.pipe';
 
 @Component({
   selector: 'app-toast-host',
   standalone: true,
-  imports: [IconComponent],
+  imports: [IconComponent, TranslatePipe],
   template: `
     <div class="toast-host" aria-live="polite" aria-atomic="false">
       @for (toast of toastService.toasts(); track toast.id) {
@@ -15,8 +16,8 @@ import { IconComponent } from './icon.component';
             [name]="toast.tone === 'error' ? 'alert' : toast.tone === 'success' ? 'check-circle' : 'bell'"
             [size]="18"
           />
-          <span>{{ toast.message }}</span>
-          <button type="button" class="toast-close" aria-label="Cerrar aviso" (click)="toastService.dismiss(toast.id)">
+          <span>{{ toast.message | t }}</span>
+          <button type="button" class="toast-close" [attr.aria-label]="'Cerrar aviso' | t" (click)="toastService.dismiss(toast.id)">
             <app-icon name="x" [size]="14" />
           </button>
         </div>

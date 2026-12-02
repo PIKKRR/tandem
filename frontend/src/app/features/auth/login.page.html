@@ -4,34 +4,33 @@
     <div class="art-glow art-glow--blue"></div>
     <div class="art-content">
       <app-logo />
-      <p class="art-eyebrow">Para dos</p>
-      <h1>Vuestro día a día, en sintonía.</h1>
+      <p class="art-eyebrow">{{ 'Para todos' | t }}</p>
+      <h1>{{ 'Vuestro día a día, en sintonía.' | t }}</h1>
       <p class="art-copy">
-        Citas, medicación y planes compartidos. Cada uno con su estado, los dos con la misma
-        agenda.
+        {{ 'Citas, medicación y planes compartidos. Cada uno con su estado, todos con la misma agenda.' | t }}
       </p>
 
       <div class="art-preview">
         <div class="preview-head">
-          <span>Hoy</span>
-          <span class="preview-pill">2 pendientes</span>
+          <span>{{ 'Hoy' | t }}</span>
+          <span class="preview-pill">{{ '2 pendientes' | t }}</span>
         </div>
         <div class="preview-row">
           <span class="preview-time">09:00</span>
           <span class="preview-dot preview-dot--green"></span>
-          <span class="preview-title">Medicación de la mañana</span>
+          <span class="preview-title">{{ 'Medicación de la mañana' | t }}</span>
           <span class="preview-avatars"><i></i><i></i></span>
         </div>
         <div class="preview-row">
           <span class="preview-time">17:30</span>
           <span class="preview-dot preview-dot--blue"></span>
-          <span class="preview-title">Revisión en el centro de salud</span>
+          <span class="preview-title">{{ 'Revisión en el centro de salud' | t }}</span>
           <span class="preview-avatars"><i></i></span>
         </div>
         <div class="preview-row preview-row--done">
           <span class="preview-time">21:00</span>
           <span class="preview-dot preview-dot--orange"></span>
-          <span class="preview-title">Cena los dos</span>
+          <span class="preview-title">{{ 'Cena compartida' | t }}</span>
           <span class="preview-check">✓</span>
         </div>
       </div>
@@ -43,13 +42,13 @@
       <div class="auth-mobile-brand">
         <app-logo />
       </div>
-      <p class="eyebrow">Bienvenido de nuevo</p>
-      <h2>Entrar en Tandem</h2>
-      <p class="auth-subtitle">La agenda privada de los dos, siempre a mano.</p>
+      <p class="eyebrow">{{ 'Bienvenido de nuevo' | t }}</p>
+      <h2>{{ 'Entrar en Tandem' | t }}</h2>
+      <p class="auth-subtitle">{{ 'La agenda privada de los dos, siempre a mano.' | t }}</p>
 
       <form class="auth-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <label class="field">
-          <span class="label">Usuario o email</span>
+          <span class="label">{{ 'Usuario o email' | t }}</span>
           <input
             class="input"
             type="text"
@@ -57,67 +56,83 @@
             autocomplete="username"
             autocapitalize="none"
             spellcheck="false"
-            placeholder="raquel"
+            [placeholder]="'tu_usuario' | t"
             data-testid="login-username"
           />
           @if (form.controls.username.touched && form.controls.username.invalid) {
-            <span class="field-error">Escribe tu usuario.</span>
+            <span class="field-error">{{ 'Escribe tu usuario.' | t }}</span>
           }
         </label>
 
         <label class="field">
-          <span class="label">Contraseña</span>
+          <span class="label">{{ 'Contraseña' | t }}</span>
           <span class="password-wrap">
             <input
               class="input"
               [type]="showPassword() ? 'text' : 'password'"
               formControlName="password"
               autocomplete="current-password"
-              placeholder="Tu contraseña"
+              [placeholder]="'Tu contraseña' | t"
               data-testid="login-password"
             />
             <button
               type="button"
               class="password-toggle"
-              [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              [attr.aria-label]="(showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña') | t"
               (click)="showPassword.set(!showPassword())"
             >
               <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" [size]="18" />
             </button>
           </span>
           @if (form.controls.password.touched && form.controls.password.invalid) {
-            <span class="field-error">Escribe tu contraseña.</span>
+            <span class="field-error">{{ 'Escribe tu contraseña.' | t }}</span>
           }
         </label>
 
         <label class="check-row">
           <input type="checkbox" formControlName="remember" />
           <span>
-            <strong>Recordarme en este dispositivo</strong>
-            <small>Así no tendrás que entrar cada vez.</small>
+            <strong>{{ 'Recordarme en este dispositivo' | t }}</strong>
+            <small>{{ 'Así no tendrás que entrar cada vez.' | t }}</small>
           </span>
         </label>
 
         @if (error()) {
           <p class="form-error" role="alert">
             <app-icon name="alert" [size]="16" />
-            {{ error() }}
+            {{ error() | t }}
           </p>
         }
 
         <button class="btn btn--primary btn--block" type="submit" [disabled]="loading()">
           @if (loading()) {
             <app-icon name="loader" [size]="18" />
-            Entrando…
+            {{ 'Entrando…' | t }}
           } @else {
-            Entrar
+            {{ 'Entrar' | t }}
           }
         </button>
       </form>
 
       <p class="auth-switch">
-        ¿Te han invitado? <a routerLink="/register">Unirme con un código</a>
+        {{ '¿Te han invitado?' | t }} <a routerLink="/register">{{ 'Unirme con un código' | t }}</a>
       </p>
+      <div class="auth-lang" role="group" [attr.aria-label]="'Idioma de la aplicación' | t">
+        <button
+          type="button"
+          [class.active]="i18n.language() === 'es'"
+          (click)="i18n.setLanguage('es')"
+        >
+          Español
+        </button>
+        <button
+          type="button"
+          [class.active]="i18n.language() === 'en'"
+          (click)="i18n.setLanguage('en')"
+        >
+          English
+        </button>
+      </div>
     </div>
   </main>
 </div>

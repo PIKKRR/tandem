@@ -27,6 +27,7 @@ import { OfflineService } from '../core/offline.service';
 import { PushService } from '../core/push.service';
 import { QuickAddService } from '../core/quick-add.service';
 import { RefreshService } from '../core/refresh.service';
+import { I18nService } from '../core/i18n.service';
 import { RealtimeService } from '../core/realtime.service';
 import { SnoozeService } from '../core/snooze.service';
 import { ThemeService } from '../core/theme.service';
@@ -37,6 +38,7 @@ import { IconComponent } from '../shared/icon.component';
 import { LogoComponent } from '../shared/logo.component';
 import { SnoozeSheetComponent } from '../shared/snooze-sheet.component';
 import { ToastHostComponent } from '../shared/toast-host.component';
+import { TranslatePipe } from '../shared/translate.pipe';
 
 @Component({
   selector: 'app-shell',
@@ -52,13 +54,14 @@ import { ToastHostComponent } from '../shared/toast-host.component';
     SnoozeSheetComponent,
     ConfirmDialogComponent,
     ToastHostComponent,
+    TranslatePipe,
   ],
   template: `
     <div class="shell">
-      <a class="skip-link" href="#main-content">Saltar al contenido</a>
+      <a class="skip-link" href="#main-content">{{ 'Saltar al contenido' | t }}</a>
       <aside class="sidebar">
         <div class="sidebar-top">
-          <a class="brand-link" routerLink="/agenda" aria-label="Tandem, ir a la agenda">
+          <a class="brand-link" routerLink="/agenda" [attr.aria-label]="'Tandem, ir a la agenda' | t">
             <app-logo />
           </a>
           <a
@@ -67,11 +70,11 @@ import { ToastHostComponent } from '../shared/toast-host.component';
             [queryParams]="quickAddParams()"
           >
             <app-icon name="plus" [size]="18" />
-            Nuevo evento
+            {{ 'Nuevo evento' | t }}
           </a>
         </div>
 
-        <nav class="side-nav" aria-label="Navegación principal">
+        <nav class="side-nav" [attr.aria-label]="'Navegación principal' | t">
           @for (item of navItems; track item.path) {
             <a
               class="nav-item"
@@ -80,7 +83,7 @@ import { ToastHostComponent } from '../shared/toast-host.component';
               [routerLinkActiveOptions]="{ exact: item.exact }"
             >
               <app-icon [name]="item.icon" [size]="20" />
-              <span>{{ item.label }}</span>
+              <span>{{ item.label | t }}</span>
             </a>
           }
         </nav>
@@ -89,9 +92,9 @@ import { ToastHostComponent } from '../shared/toast-host.component';
 
         @if (couple(); as couple) {
           <div class="couple-card">
-            <p class="couple-eyebrow">Nuestro espacio</p>
+            <p class="couple-eyebrow">{{ 'Nuestro espacio' | t }}</p>
             <p class="couple-name">{{ couple.name }}</p>
-            <div class="member-stack" aria-label="Miembros">
+            <div class="member-stack" [attr.aria-label]="'Miembros' | t">
               @for (member of couple.members; track member.id) {
                 <span class="member" [class.member--me]="member.id === user()?.id">
                   <app-avatar
@@ -110,10 +113,10 @@ import { ToastHostComponent } from '../shared/toast-host.component';
         <div class="side-footer">
           <button type="button" class="theme-row" (click)="theme.cycle()">
             <app-icon [name]="themeIcon()" [size]="18" />
-            <span>{{ themeLabel() }}</span>
+            <span>{{ themeLabel() | t }}</span>
             <app-icon name="chevron-right" [size]="15" />
           </button>
-          <a class="user-row" routerLink="/settings" aria-label="Abrir ajustes">
+          <a class="user-row" routerLink="/settings" [attr.aria-label]="'Abrir ajustes' | t">
             @if (user(); as user) {
               <app-avatar
                 [name]="user.name"
@@ -123,7 +126,7 @@ import { ToastHostComponent } from '../shared/toast-host.component';
               />
               <span class="user-copy">
                 <span class="user-name">{{ user.name }}</span>
-                <span class="user-sub">Ajustes</span>
+                <span class="user-sub">{{ 'Ajustes' | t }}</span>
               </span>
               <app-icon name="settings" [size]="17" />
             }
@@ -133,15 +136,15 @@ import { ToastHostComponent } from '../shared/toast-host.component';
 
       <div class="main">
         <header class="mobile-top">
-          <a routerLink="/agenda" aria-label="Tandem, ir a la agenda" class="mobile-brand">
+          <a routerLink="/agenda" [attr.aria-label]="'Tandem, ir a la agenda' | t" class="mobile-brand">
             <app-logo [small]="true" />
           </a>
           <div class="mobile-actions">
-            <button type="button" class="icon-btn" [attr.aria-label]="themeLabel()" (click)="theme.cycle()">
+            <button type="button" class="icon-btn" [attr.aria-label]="themeLabel() | t" (click)="theme.cycle()">
               <app-icon [name]="themeIcon()" [size]="20" />
             </button>
             @if (user(); as user) {
-              <a routerLink="/settings" class="avatar-link" aria-label="Abrir ajustes">
+              <a routerLink="/settings" class="avatar-link" [attr.aria-label]="'Abrir ajustes' | t">
                 <app-avatar
                   [name]="user.name"
                   [color]="user.avatar_color"
@@ -167,16 +170,16 @@ import { ToastHostComponent } from '../shared/toast-host.component';
               />
               <span>
                 @if (!offline.online()) {
-                  Sin conexión · viendo datos guardados
+                  {{ 'Sin conexión · viendo datos guardados' | t }}
                   @if (offline.pendingCount() > 0) {
                     · {{ offline.pendingCount() }}
-                    {{ offline.pendingCount() === 1 ? 'cambio pendiente' : 'cambios pendientes' }}
+                    {{ (offline.pendingCount() === 1 ? 'cambio pendiente' : 'cambios pendientes') | t }}
                   }
                 } @else if (offline.syncing()) {
-                  Sincronizando cambios…
+                  {{ 'Sincronizando cambios…' | t }}
                 } @else {
                   {{ offline.pendingCount() }}
-                  {{ offline.pendingCount() === 1 ? 'cambio pendiente' : 'cambios pendientes' }}
+                  {{ (offline.pendingCount() === 1 ? 'cambio pendiente' : 'cambios pendientes') | t }}
                 }
               </span>
             </div>
@@ -184,34 +187,34 @@ import { ToastHostComponent } from '../shared/toast-host.component';
           <router-outlet />
         </main>
 
-        <nav class="bottom-nav" aria-label="Navegación principal">
+        <nav class="bottom-nav" [attr.aria-label]="'Navegación principal' | t">
           <a
             class="bottom-item"
             routerLink="/agenda"
             routerLinkActive="bottom-item--active"
-            aria-label="Agenda"
+            [attr.aria-label]="'Agenda' | t"
           >
             <app-icon name="list" [size]="22" />
-            <span>Agenda</span>
+            <span>{{ 'Agenda' | t }}</span>
           </a>
           <a
             class="bottom-item"
             routerLink="/calendar"
             routerLinkActive="bottom-item--active"
-            aria-label="Calendario"
+            [attr.aria-label]="'Calendario' | t"
           >
             <app-icon name="calendar" [size]="22" />
-            <span>Calendario</span>
+            <span>{{ 'Calendario' | t }}</span>
           </a>
           <button
             class="bottom-add"
             type="button"
             [attr.aria-label]="
-              isShopping()
+              (isShopping()
                 ? 'Crear lista de la compra'
                 : isBudget()
                   ? 'Añadir movimiento'
-                  : 'Crear evento'
+                  : 'Crear evento') | t
             "
             (click)="primaryAdd()"
           >
@@ -221,19 +224,19 @@ import { ToastHostComponent } from '../shared/toast-host.component';
             class="bottom-item"
             routerLink="/gastos"
             routerLinkActive="bottom-item--active"
-            aria-label="Gastos"
+            [attr.aria-label]="'Gastos' | t"
           >
             <app-icon name="wallet" [size]="22" />
-            <span>Gastos</span>
+            <span>{{ 'Gastos' | t }}</span>
           </a>
           <a
             class="bottom-item"
             routerLink="/compra"
             routerLinkActive="bottom-item--active"
-            aria-label="Compra"
+            [attr.aria-label]="'Compra' | t"
           >
             <app-icon name="cart" [size]="22" />
-            <span>Compra</span>
+            <span>{{ 'Compra' | t }}</span>
           </a>
         </nav>
       </div>
@@ -568,6 +571,7 @@ import { ToastHostComponent } from '../shared/toast-host.component';
 export class ShellComponent implements OnInit {
   readonly auth = inject(AuthService);
   readonly theme = inject(ThemeService);
+  readonly i18n = inject(I18nService);
   private realtime = inject(RealtimeService);
   private push = inject(PushService);
   private events = inject(EventService);
@@ -677,7 +681,7 @@ export class ShellComponent implements OnInit {
       const occurrence = await this.events.getOccurrence(occurrenceId);
       if (action === 'complete') {
         await this.events.complete(occurrence.id, true);
-        this.toast.show('Evento completado', 'success');
+        this.toast.show(this.i18n.t('Evento completado'), 'success');
       } else {
         this.snooze.open(occurrence);
       }

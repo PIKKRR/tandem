@@ -1,7 +1,7 @@
 {
   "name": "Tandem · Nuestro día a día",
   "short_name": "Tandem",
-  "description": "Agenda, citas y medicación compartidas para dos personas.",
+  "description": "Agenda, citas, medicación, gastos y compra compartidos para todo el hogar.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

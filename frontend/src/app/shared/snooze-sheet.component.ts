@@ -11,15 +11,17 @@ import { FormsModule } from '@angular/forms';
 import { apiErrorMessage } from '../core/api.util';
 import { formatDateLong, formatTime, toDateTimeInput } from '../core/date.util';
 import { EventService } from '../core/event.service';
+import { I18nService } from '../core/i18n.service';
 import { OfflineService } from '../core/offline.service';
 import { SnoozeService } from '../core/snooze.service';
 import { ToastService } from '../core/toast.service';
 import { IconComponent } from './icon.component';
+import { TranslatePipe } from './translate.pipe';
 
 @Component({
   selector: 'app-snooze-sheet',
   standalone: true,
-  imports: [CommonModule, FormsModule, IconComponent],
+  imports: [CommonModule, FormsModule, IconComponent, TranslatePipe],
   template: `
     @if (snoozeService.target(); as target) {
       <div class="scrim" (click)="close()">
@@ -33,13 +35,13 @@ import { IconComponent } from './icon.component';
           <div class="handle" aria-hidden="true"></div>
           <header class="sheet-head">
             <div>
-              <p class="eyebrow">Recordatorio</p>
-              <h2 id="snooze-title">Posponer</h2>
+              <p class="eyebrow">{{ 'Recordatorio' | t }}</p>
+              <h2 id="snooze-title">{{ 'Posponer' | t }}</h2>
               <p class="sheet-subtitle">
                 {{ target.title }} · {{ dateLabel(target.starts_at) }}
               </p>
             </div>
-            <button type="button" class="icon-btn" aria-label="Cerrar" (click)="close()">
+            <button type="button" class="icon-btn" [attr.aria-label]="'Cerrar' | t" (click)="close()">
               <app-icon name="x" [size]="20" />
             </button>
           </header>
@@ -52,15 +54,15 @@ import { IconComponent } from './icon.component';
                 [disabled]="busy()"
                 (click)="snoozeMinutes(preset.minutes)"
               >
-                <span class="preset-value">{{ preset.label }}</span>
-                <span class="preset-caption">{{ preset.caption }}</span>
+                <span class="preset-value">{{ preset.label | t }}</span>
+                <span class="preset-caption">{{ preset.caption | t }}</span>
               </button>
             }
           </div>
 
           <form class="custom" (ngSubmit)="snoozeCustom()">
             <label class="field">
-              <span class="label">Otra hora</span>
+              <span class="label">{{ 'Otra hora' | t }}</span>
               <input
                 class="input"
                 type="datetime-local"
@@ -71,13 +73,13 @@ import { IconComponent } from './icon.component';
             </label>
             <button class="btn btn--primary" type="submit" [disabled]="busy() || !customUntil">
               <app-icon [name]="busy() ? 'loader' : 'clock'" [size]="18" />
-              Posponer
+              {{ 'Posponer' | t }}
             </button>
           </form>
 
           <p class="note">
             <app-icon name="alert" [size]="15" />
-            Se creará un aviso a esa hora sin cambiar la hora original del evento.
+            {{ 'Se creará un aviso a esa hora sin cambiar la hora original del evento.' | t }}
           </p>
         </section>
       </div>
@@ -241,6 +243,7 @@ export class SnoozeSheetComponent {
   private events = inject(EventService);
   private toast = inject(ToastService);
   private offline = inject(OfflineService);
+  private i18n = inject(I18nService);
   readonly busy = signal(false);
   customUntil = '';
   readonly presets = [
@@ -291,8 +294,8 @@ export class SnoozeSheetComponent {
       const updated = await this.events.snooze(target.id, { minutes });
       this.toast.show(
         this.offline.online()
-          ? `Pospuesto hasta las ${formatTime(updated.my_snoozed_until ?? new Date())}`
-          : 'Pospuesto sin conexión. Se avisará al reconectar.',
+          ? `${this.i18n.t('Pospuesto hasta las')} ${formatTime(updated.my_snoozed_until ?? new Date())}`
+          : this.i18n.t('Pospuesto sin conexión. Se avisará al reconectar.'),
         this.offline.online() ? 'success' : 'info',
       );
       this.snoozeService.close();
@@ -308,7 +311,7 @@ export class SnoozeSheetComponent {
     if (!target || !this.customUntil || this.busy()) return;
     const until = new Date(this.customUntil);
     if (until.getTime() <= Date.now()) {
-      this.toast.show('Elige una hora futura.', 'error');
+      this.toast.show(this.i18n.t('Elige una hora futura.'), 'error');
       return;
     }
     this.busy.set(true);
@@ -316,8 +319,8 @@ export class SnoozeSheetComponent {
       const updated = await this.events.snooze(target.id, { until: until.toISOString() });
       this.toast.show(
         this.offline.online()
-          ? `Pospuesto hasta las ${formatTime(updated.my_snoozed_until ?? until)}`
-          : 'Pospuesto sin conexión. Se avisará al reconectar.',
+          ? `${this.i18n.t('Pospuesto hasta las')} ${formatTime(updated.my_snoozed_until ?? until)}`
+          : this.i18n.t('Pospuesto sin conexión. Se avisará al reconectar.'),
         this.offline.online() ? 'success' : 'info',
       );
       this.snoozeService.close();

@@ -20,4 +20,8 @@ docker compose ps
 
 echo
 echo "Tandem levantado en http://127.0.0.1:${TANDEM_PORT:-8088}"
-echo "Para HTTPS: tailscale serve --bg --https=${TAILSCALE_HTTPS_PORT:-8444} ${TANDEM_PORT:-8088}"
+echo "Ahora crea el código de invitación inicial con:"
+echo "  ./scripts/initial_invite.sh"
+echo
+echo "Para HTTPS con Tailscale:"
+echo "  tailscale serve --bg --https=${TAILSCALE_HTTPS_PORT:-8444} http://127.0.0.1:${TANDEM_PORT:-8088}"

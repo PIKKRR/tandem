@@ -87,18 +87,107 @@ class AuthApiTests(APITestCase):
             User.objects.get(username="nueva").couple_id, other_couple.id
         )
 
-    def test_register_rejects_full_couple(self):
+    def test_register_allows_more_than_two_members(self):
+        for index in range(3, 6):
+            response = self.client.post(
+                reverse("register"),
+                {
+                    "username": f"persona{index}",
+                    "password": "unaClaveSegura123",
+                    "display_name": f"Persona {index}",
+                    "invite_code": self.couple.invite_code,
+                },
+                format="json",
+            )
+            self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        self.assertEqual(self.couple.members.count(), 5)
+        self.client.force_authenticate(self.raquel)
+        response = self.client.get(reverse("couple"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data["members"]), 5)
+
+    def test_single_use_invite_rotates_after_first_registration(self):
+        single_couple = Couple.objects.create(name="Invitación única")
+        single_couple.invite_code_single_use = True
+        single_couple.save()
+        original_code = single_couple.invite_code
+
         response = self.client.post(
             reverse("register"),
             {
-                "username": "tercera",
+                "username": "primera",
                 "password": "unaClaveSegura123",
-                "display_name": "Tercera",
-                "invite_code": self.couple.invite_code,
+                "display_name": "Primera",
+                "invite_code": original_code,
             },
             format="json",
         )
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        single_couple.refresh_from_db()
+        self.assertFalse(single_couple.invite_code_single_use)
+        self.assertNotEqual(single_couple.invite_code, original_code)
+        self.assertTrue(single_couple.invite_code)
+
+        reused = self.client.post(
+            reverse("register"),
+            {
+                "username": "segunda",
+                "password": "unaClaveSegura123",
+                "display_name": "Segunda",
+                "invite_code": original_code,
+            },
+            format="json",
+        )
+        self.assertEqual(reused.status_code, status.HTTP_400_BAD_REQUEST)
+
+        joined = self.client.post(
+            reverse("register"),
+            {
+                "username": "segunda",
+                "password": "unaClaveSegura123",
+                "display_name": "Segunda",
+                "invite_code": single_couple.invite_code,
+            },
+            format="json",
+        )
+        self.assertEqual(joined.status_code, status.HTTP_201_CREATED)
+
+    def test_register_stores_language_and_me_allows_changing_it(self):
+        response = self.client.post(
+            reverse("register"),
+            {
+                "username": "english",
+                "password": "unaClaveSegura123",
+                "display_name": "English",
+                "invite_code": self.couple.invite_code,
+                "language": "en",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        user = User.objects.get(username="english")
+        self.assertEqual(user.language, "en")
+
+        self.client.force_authenticate(user)
+        response = self.client.patch(
+            reverse("me"), {"language": "es"}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["language"], "es")
+
+    def test_create_initial_invite_command_creates_single_use_code(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        output = StringIO()
+        call_command("create_initial_invite", stdout=output)
+        couple = Couple.objects.filter(members__isnull=True).latest("created_at")
+        self.assertTrue(couple.invite_code_single_use)
+        self.assertTrue(couple.invite_code)
+        self.assertIn(couple.invite_code, output.getvalue())
 
     def test_me_requires_token(self):
         response = self.client.get(reverse("me"))
