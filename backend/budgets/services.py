@@ -114,6 +114,6 @@ def schedule_budget_transaction_notification(
     threading.Thread(
         target=_notify_budget_transaction_worker,
         args=(transaction_id, actor_id),
-        name=f"tandem-push-budget-{transaction_id}",
+        name=f"telar-push-budget-{transaction_id}",
         daemon=True,
     ).start()

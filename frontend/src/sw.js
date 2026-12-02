@@ -25,19 +25,19 @@ registerRoute(({ url }) => url.pathname.startsWith('/api/'), new NetworkOnly());
 // Contenido estático versionado.
 registerRoute(
   ({ request }) => ['style', 'script', 'font'].includes(request.destination),
-  new StaleWhileRevalidate({ cacheName: 'tandem-static' }),
+  new StaleWhileRevalidate({ cacheName: 'telar-static' }),
 );
 registerRoute(
   ({ request }) => request.destination === 'image',
   new CacheFirst({
-    cacheName: 'tandem-images',
+    cacheName: 'telar-images',
     plugins: [new ExpirationPlugin({ maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 30 })],
   }),
 );
 registerRoute(
   ({ url }) => url.pathname.startsWith('/icons/'),
   new CacheFirst({
-    cacheName: 'tandem-icons',
+    cacheName: 'telar-icons',
     plugins: [new ExpirationPlugin({ maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 })],
   }),
 );
@@ -61,7 +61,7 @@ self.addEventListener('push', (event) => {
     body: payload.body || '',
     icon: payload.icon || '/icons/icon-192.png',
     badge: payload.badge || '/icons/badge-96.png',
-    tag: payload.tag || (occurrenceId ? `occurrence-${occurrenceId}` : 'tandem'),
+    tag: payload.tag || (occurrenceId ? `occurrence-${occurrenceId}` : 'telar'),
     renotify: Boolean(payload.renotify),
     data: { ...data, url },
     actions,
@@ -87,7 +87,7 @@ self.addEventListener('notificationclick', (event) => {
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
         if ('focus' in client) {
-          client.postMessage({ type: 'tandem:notification-click', occurrenceId, action: event.action || 'open' });
+          client.postMessage({ type: 'telar:notification-click', occurrenceId, action: event.action || 'open' });
           if ('navigate' in client) client.navigate(url).catch(() => {});
           return client.focus();
         }

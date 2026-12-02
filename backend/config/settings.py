@@ -27,7 +27,7 @@ def env_list(name: str, default: str = "") -> list[str]:
 
 SECRET_KEY = os.getenv(
     "DJANGO_SECRET_KEY",
-    "dev-only-insecure-key-change-me-before-deploying-tandem",
+    "dev-only-insecure-key-change-me-before-deploying-telar",
 )
 DEBUG = env_bool("DJANGO_DEBUG", False)
 
@@ -115,9 +115,9 @@ else:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
-            "NAME": os.getenv("POSTGRES_DB", "tandem"),
-            "USER": os.getenv("POSTGRES_USER", "tandem"),
-            "PASSWORD": os.getenv("POSTGRES_PASSWORD", "tandem"),
+            "NAME": os.getenv("POSTGRES_DB", "telar"),
+            "USER": os.getenv("POSTGRES_USER", "telar"),
+            "PASSWORD": os.getenv("POSTGRES_PASSWORD", "telar"),
             "HOST": os.getenv("POSTGRES_HOST", "db"),
             "PORT": os.getenv("POSTGRES_PORT", "5432"),
             "CONN_MAX_AGE": 60,
@@ -163,7 +163,7 @@ SIMPLE_JWT = {
     "AUTH_HEADER_TYPES": ("Bearer",),
     "USER_ID_FIELD": "id",
     "USER_ID_CLAIM": "user_id",
-    "TOKEN_OBTAIN_SERIALIZER": "accounts.serializers.TandemTokenObtainPairSerializer",
+    "TOKEN_OBTAIN_SERIALIZER": "accounts.serializers.TelarTokenObtainPairSerializer",
 }
 
 CORS_ALLOWED_ORIGINS = env_list(
@@ -211,7 +211,7 @@ CSRF_COOKIE_SECURE = env_bool("DJANGO_SECURE_COOKIES", False)
 SECURE_SSL_REDIRECT = False
 
 # ── Telar ───────────────────────────────────────────────────
-TANDEM_TIME_ZONE = os.getenv("TANDEM_TIME_ZONE", "Europe/Madrid")
+TELAR_TIME_ZONE = os.getenv("TELAR_TIME_ZONE", "Europe/Madrid")
 OCCURRENCE_HORIZON_DAYS = int(os.getenv("OCCURRENCE_HORIZON_DAYS", "365"))
 ALLOW_NEW_COUPLES = env_bool("ALLOW_NEW_COUPLES", False)
 APP_BASE_URL = os.getenv("APP_BASE_URL", "http://localhost:8088").rstrip("/")
@@ -226,7 +226,7 @@ PUSH_BADGE = "/icons/badge-96.png"
 
 # ── i18n ─────────────────────────────────────────────────────
 LANGUAGE_CODE = "es-es"
-TIME_ZONE = TANDEM_TIME_ZONE
+TIME_ZONE = TELAR_TIME_ZONE
 USE_I18N = True
 USE_TZ = True
 

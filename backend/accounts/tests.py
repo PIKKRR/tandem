@@ -18,14 +18,14 @@ class AuthApiTests(APITestCase):
         self.couple = Couple.objects.create(name="Raquel & Antonio")
         self.raquel = User.objects.create_user(
             username="raquel",
-            password="tandem2026",
+            password="telar2026",
             display_name="Raquel",
             couple=self.couple,
             avatar_color="#FF375F",
         )
         self.antonio = User.objects.create_user(
             username="antonio",
-            password="tandem2026",
+            password="telar2026",
             display_name="Antonio",
             couple=self.couple,
             avatar_color="#5E5CE6",
@@ -34,7 +34,7 @@ class AuthApiTests(APITestCase):
     def test_login_with_username_and_remember(self):
         response = self.client.post(
             reverse("login"),
-            {"username": "raquel", "password": "tandem2026", "remember": True},
+            {"username": "raquel", "password": "telar2026", "remember": True},
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -47,7 +47,7 @@ class AuthApiTests(APITestCase):
         self.raquel.save()
         response = self.client.post(
             reverse("login"),
-            {"username": "raquel@example.com", "password": "tandem2026"},
+            {"username": "raquel@example.com", "password": "telar2026"},
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -68,7 +68,7 @@ class AuthApiTests(APITestCase):
         other_couple = Couple.objects.create(name="Otro espacio")
         User.objects.create_user(
             username="otro",
-            password="tandem2026",
+            password="telar2026",
             display_name="Otro",
             couple=other_couple,
         )
@@ -209,7 +209,7 @@ class AuthApiTests(APITestCase):
         response = self.client.post(
             reverse("password-change"),
             {
-                "current_password": "tandem2026",
+                "current_password": "telar2026",
                 "new_password": "NuevaClaveSegura2026",
             },
             format="json",
@@ -230,7 +230,7 @@ class AuthApiTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.raquel.refresh_from_db()
-        self.assertTrue(self.raquel.check_password("tandem2026"))
+        self.assertTrue(self.raquel.check_password("telar2026"))
 
     def test_upload_and_remove_avatar(self):
         buffer = BytesIO()

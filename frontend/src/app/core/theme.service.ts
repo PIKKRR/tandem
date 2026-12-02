@@ -2,7 +2,7 @@ import { Injectable, computed, effect, signal } from '@angular/core';
 
 export type ThemePreference = 'auto' | 'light' | 'dark';
 
-const STORAGE_KEY = 'tandem.theme';
+const STORAGE_KEY = 'telar.theme';
 
 @Injectable({ providedIn: 'root' })
 export class ThemeService {

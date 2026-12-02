@@ -32,7 +32,7 @@ proxy Nginx
 - PostgreSQL y Redis viven en la red interna de Compose.
 - Tailscale Serve aporta certificado válido y restringe el acceso al tailnet.
 - El Caddy que ya usa la Raspberry para otros servicios no se modifica.
-- Los contenedores usan `restart: unless-stopped`; `tandem.service` espera a `mnt-data.mount` y ejecuta `docker compose up -d` al arrancar, para que un corte de luz no deje la app caída.
+- Los contenedores usan `restart: unless-stopped`; `telar.service` espera a `mnt-data.mount` y ejecuta `docker compose up -d` al arrancar, para que un corte de luz no deje la app caída.
 
 ## 3. Modelo de datos
 
@@ -225,7 +225,7 @@ Auditoría de posposiciones: ocurrencia, usuario, nueva hora, minutos.
 ## 8. Tiempo real
 
 - Django Channels + Redis.
-- Endpoint `ws://.../ws/tandem/?token=<access>`.
+- Endpoint `ws://.../ws/telar/?token=<access>`.
 - El middleware valida el JWT y carga el usuario.
 - Cada espacio tiene un grupo `couple_<id>`.
 - Se emiten:
@@ -338,9 +338,9 @@ Filtros de agenda: `upcoming`, `snoozed`, `completed`, `all`.
   - `db-*.sql.gz` con `pg_dump`;
   - `media-*.tar.gz` desde `/app/media` (avatares y tickets);
   - `env-*.env.gz` con el `.env` y permisos `600`.
-- `tandem-backup.timer` ejecuta el servicio a las 00:17, 06:17, 12:17 y 18:17.
+- `telar-backup.timer` ejecuta el servicio a las 00:17, 06:17, 12:17 y 18:17.
 - La retención elimina archivos con más de 10 días.
-- Los backups viven en `/mnt/data/tandem/backups` y están excluidos de Git.
+- Los backups viven en `/mnt/data/telar/backups` y están excluidos de Git.
 
 
 ## Invitación inicial y multiusuario

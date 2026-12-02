@@ -28,11 +28,11 @@ class Command(BaseCommand):
             user.display_name = display_name
             user.couple = couple
             user.avatar_color = color
-            user.set_password("tandem2026")
+            user.set_password("telar2026")
             user.save()
             self.stdout.write(
                 self.style.SUCCESS(
                     f"{'Creado' if created else 'Actualizado'}: {username}"
                 )
             )
-        self.stdout.write("Usuarios E2E listos. Contraseña: tandem2026")
+        self.stdout.write("Usuarios E2E listos. Contraseña: telar2026")

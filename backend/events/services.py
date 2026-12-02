@@ -242,7 +242,7 @@ def schedule_event_created_notification(event_id: int, actor_id: int | None) -> 
     threading.Thread(
         target=_notify_event_created_worker,
         args=(event_id, actor_id),
-        name=f"tandem-push-event-{event_id}",
+        name=f"telar-push-event-{event_id}",
         daemon=True,
     ).start()
 
@@ -370,7 +370,7 @@ def schedule_occurrence_status_notification(
     threading.Thread(
         target=_notify_occurrence_status_worker,
         args=(occurrence_id, actor_id, kind, until),
-        name=f"tandem-push-occurrence-{occurrence_id}-{kind}",
+        name=f"telar-push-occurrence-{occurrence_id}-{kind}",
         daemon=True,
     ).start()
 

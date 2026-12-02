@@ -13,7 +13,7 @@ test.describe('Web Push (solo producción HTTPS)', () => {
     // La Push API está bloqueada en incógnito. Usamos un perfil persistente,
     // equivalente a una PWA instalada en el móvil.
     const context = await chromium.launchPersistentContext(
-      path.join(os.tmpdir(), `tandem-push-${Date.now()}`),
+      path.join(os.tmpdir(), `telar-push-${Date.now()}`),
       {
         headless: false,
         viewport: { width: 1280, height: 900 },
@@ -32,7 +32,7 @@ test.describe('Web Push (solo producción HTTPS)', () => {
 
       await page.goto(`${BASE_URL}/login`);
       await page.getByTestId('login-username').fill('raquel');
-      await page.getByTestId('login-password').fill('tandem2026');
+      await page.getByTestId('login-password').fill('telar2026');
       await page.getByRole('button', { name: 'Entrar', exact: true }).click();
       await page.waitForURL('**/agenda');
 

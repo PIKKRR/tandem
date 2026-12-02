@@ -44,7 +44,7 @@ test.describe('Modo sin conexión', () => {
 
     await ensureServiceWorker(page);
     await page.waitForFunction(() =>
-      Boolean(localStorage.getItem('tandem.cache.couple')),
+      Boolean(localStorage.getItem('telar.cache.couple')),
     );
 
     await context.setOffline(true);
@@ -70,7 +70,7 @@ test.describe('Modo sin conexión', () => {
     await page.goto('/agenda?filter=upcoming');
     await ensureServiceWorker(page);
     await page.waitForFunction(() =>
-      Boolean(localStorage.getItem('tandem.cache.couple')),
+      Boolean(localStorage.getItem('telar.cache.couple')),
     );
     await context.setOffline(true);
     await page.reload();

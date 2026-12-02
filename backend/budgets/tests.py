@@ -16,13 +16,13 @@ class BudgetApiTests(APITestCase):
         self.couple = Couple.objects.create(name="Raquel & Antonio")
         self.raquel = User.objects.create_user(
             username="raquel",
-            password="tandem2026",
+            password="telar2026",
             display_name="Raquel",
             couple=self.couple,
         )
         self.antonio = User.objects.create_user(
             username="antonio",
-            password="tandem2026",
+            password="telar2026",
             display_name="Antonio",
             couple=self.couple,
         )

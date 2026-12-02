@@ -34,9 +34,9 @@ PAST_HORIZON_DAYS = 30
 
 def event_timezone(event: Event) -> ZoneInfo:
     try:
-        return ZoneInfo(event.timezone or settings.TANDEM_TIME_ZONE)
+        return ZoneInfo(event.timezone or settings.TELAR_TIME_ZONE)
     except (ZoneInfoNotFoundError, ValueError):
-        return ZoneInfo(settings.TANDEM_TIME_ZONE)
+        return ZoneInfo(settings.TELAR_TIME_ZONE)
 
 
 def local_start(event: Event) -> datetime:

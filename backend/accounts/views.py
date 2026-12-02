@@ -20,7 +20,7 @@ from accounts.serializers import (
     MemberSerializer,
     PasswordChangeSerializer,
     RegisterSerializer,
-    TandemTokenObtainPairSerializer,
+    TelarTokenObtainPairSerializer,
     UserSerializer,
 )
 from accounts.services import notify_couple, upsert_subscription
@@ -32,7 +32,7 @@ Image.MAX_IMAGE_PIXELS = 25_000_000
 
 class LoginView(TokenObtainPairView):
     permission_classes = [AllowAny]
-    serializer_class = TandemTokenObtainPairSerializer
+    serializer_class = TelarTokenObtainPairSerializer
 
 
 class RegisterView(APIView):

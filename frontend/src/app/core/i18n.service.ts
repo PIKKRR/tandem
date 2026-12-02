@@ -4,7 +4,7 @@ import { setDateLocale } from './date.util';
 
 export type AppLanguage = 'es' | 'en';
 
-const STORAGE_KEY = 'tandem.language';
+const STORAGE_KEY = 'telar.language';
 
 const EN: Record<string, string> = {
   // Navegación y shell

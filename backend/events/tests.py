@@ -30,14 +30,14 @@ class EventApiTests(APITestCase):
         self.couple = Couple.objects.create(name="Raquel & Antonio")
         self.raquel = User.objects.create_user(
             username="raquel",
-            password="tandem2026",
+            password="telar2026",
             display_name="Raquel",
             couple=self.couple,
             avatar_color="#FF375F",
         )
         self.antonio = User.objects.create_user(
             username="antonio",
-            password="tandem2026",
+            password="telar2026",
             display_name="Antonio",
             couple=self.couple,
             avatar_color="#5E5CE6",
@@ -283,7 +283,7 @@ class EventApiTests(APITestCase):
     def test_shared_completion_requires_every_member(self):
         carol = User.objects.create_user(
             username="carol",
-            password="tandem2026",
+            password="telar2026",
             display_name="Carol",
             couple=self.couple,
             avatar_color="#0A84FF",
@@ -368,7 +368,7 @@ class EventApiTests(APITestCase):
         other_couple = Couple.objects.create(name="Otra pareja")
         other_user = User.objects.create_user(
             username="otra",
-            password="tandem2026",
+            password="telar2026",
             display_name="Otra",
             couple=other_couple,
         )
@@ -392,7 +392,7 @@ class EventApiTests(APITestCase):
         other_couple = Couple.objects.create(name="Otra pareja")
         other_user = User.objects.create_user(
             username="otra2",
-            password="tandem2026",
+            password="telar2026",
             display_name="Otra",
             couple=other_couple,
         )

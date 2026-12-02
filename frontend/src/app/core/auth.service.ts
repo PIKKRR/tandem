@@ -6,7 +6,7 @@ import { AuthResponse, LoginPayload, Me, RegisterPayload } from './models';
 import { I18nService } from './i18n.service';
 
 const API = '/api';
-const STORAGE_KEY = 'tandem.auth';
+const STORAGE_KEY = 'telar.auth';
 const LOCAL = 'local';
 const SESSION = 'session';
 

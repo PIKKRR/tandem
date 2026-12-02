@@ -202,7 +202,7 @@ def schedule(target, *args) -> None:
     threading.Thread(
         target=_worker,
         args=(target, args),
-        name="tandem-push-shopping",
+        name="telar-push-shopping",
         daemon=True,
     ).start()
 

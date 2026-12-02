@@ -1,5 +1,5 @@
 {
-  "name": "tandem-frontend",
+  "name": "telar-frontend",
   "version": "1.0.0",
   "private": true,
   "description": "PWA Telar · agenda, gastos y compra compartidos para el hogar",
@@ -8,7 +8,7 @@
     "start": "ng serve --proxy-config proxy.conf.json",
     "build": "ng build && node scripts/build-service-worker.mjs",
     "sw": "node scripts/build-service-worker.mjs",
-    "preview": "npx http-server dist/tandem/browser -p 4201 -c-1",
+    "preview": "npx http-server dist/telar/browser -p 4201 -c-1",
     "e2e": "playwright test",
     "e2e:ui": "playwright test --ui"
   },

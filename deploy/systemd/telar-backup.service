@@ -7,8 +7,8 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-WorkingDirectory=/mnt/data/tandem
-ExecStart=/usr/bin/bash /mnt/data/tandem/scripts/backup.sh
+WorkingDirectory=/mnt/data/telar
+ExecStart=/usr/bin/bash /mnt/data/telar/scripts/backup.sh
 Nice=10
 IOSchedulingClass=best-effort
 IOSchedulingPriority=7

@@ -40,7 +40,7 @@ export class RealtimeService {
 
     this.manualClose = false;
     const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    const url = `${protocol}://${window.location.host}/ws/tandem/?token=${encodeURIComponent(token)}`;
+    const url = `${protocol}://${window.location.host}/ws/telar/?token=${encodeURIComponent(token)}`;
     this.socket = new WebSocket(url);
 
     this.socket.onopen = () => {

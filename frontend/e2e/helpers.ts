@@ -1,7 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 
-export const RAQUEL = { username: 'raquel', password: 'tandem2026' };
-export const ANTONIO = { username: 'antonio', password: 'tandem2026' };
+export const RAQUEL = { username: 'raquel', password: 'telar2026' };
+export const ANTONIO = { username: 'antonio', password: 'telar2026' };
 
 export function uniqueTitle(prefix: string): string {
   return `${prefix} ${Date.now().toString().slice(-6)}`;

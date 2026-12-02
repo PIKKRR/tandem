@@ -3,7 +3,7 @@
   "version": 1,
   "newProjectRoot": "projects",
   "projects": {
-    "tandem": {
+    "telar": {
       "projectType": "application",
       "root": "",
       "sourceRoot": "src",
@@ -27,7 +27,7 @@
               "src/styles.css"
             ],
             "scripts": [],
-            "outputPath": "dist/tandem"
+            "outputPath": "dist/telar"
           },
           "configurations": {
             "production": {
@@ -68,10 +68,10 @@
           },
           "configurations": {
             "production": {
-              "buildTarget": "tandem:build:production"
+              "buildTarget": "telar:build:production"
             },
             "development": {
-              "buildTarget": "tandem:build:development"
+              "buildTarget": "telar:build:development"
             }
           },
           "defaultConfiguration": "development"

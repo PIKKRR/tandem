@@ -4,7 +4,7 @@ import path from 'node:path';
 import { injectManifest } from 'workbox-build';
 
 const root = process.cwd();
-const outputDirectory = path.join(root, 'dist', 'tandem', 'browser');
+const outputDirectory = path.join(root, 'dist', 'telar', 'browser');
 const bundlePath = path.join(outputDirectory, 'sw.bundle.js');
 
 await build({

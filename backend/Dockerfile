@@ -13,12 +13,12 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-RUN addgroup --system --gid 10001 tandem \
-    && adduser --system --uid 10001 --ingroup tandem tandem \
+RUN addgroup --system --gid 10001 telar \
+    && adduser --system --uid 10001 --ingroup telar telar \
     && mkdir -p /app/staticfiles /app/media \
-    && chown -R tandem:tandem /app
+    && chown -R telar:telar /app
 
-USER tandem
+USER telar
 
 EXPOSE 8000
 

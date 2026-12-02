@@ -67,7 +67,7 @@ class Event(models.Model):
     ends_at = models.DateTimeField(null=True, blank=True)
     all_day = models.BooleanField(default=False)
     timezone = models.CharField(
-        max_length=64, default=settings.TANDEM_TIME_ZONE
+        max_length=64, default=settings.TELAR_TIME_ZONE
     )
     recurrence = models.CharField(
         max_length=12,

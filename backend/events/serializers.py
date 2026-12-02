@@ -168,7 +168,7 @@ class EventSerializer(serializers.ModelSerializer):
                 self.instance
                 or Event(
                     timezone=attrs.get(
-                        "timezone", getattr(request.user, "timezone", settings.TANDEM_TIME_ZONE)
+                        "timezone", getattr(request.user, "timezone", settings.TELAR_TIME_ZONE)
                     )
                 )
             )
@@ -203,7 +203,7 @@ class EventSerializer(serializers.ModelSerializer):
         client_mutation_id = validated_data.pop("client_mutation_id", None)
         request = self.context["request"]
         timezone_name = validated_data.pop(
-            "timezone", request.user.timezone or settings.TANDEM_TIME_ZONE
+            "timezone", request.user.timezone or settings.TELAR_TIME_ZONE
         )
 
         if client_mutation_id:

@@ -89,7 +89,7 @@ def main() -> None:
     text = replace_line(
         text,
         "DATABASE_URL",
-        f"postgresql://tandem:{postgres_password}@db:5432/tandem",
+        f"postgresql://telar:{postgres_password}@db:5432/telar",
     )
     text = replace_line(text, "VAPID_PUBLIC_KEY", public_key)
     text = replace_line(
@@ -98,8 +98,8 @@ def main() -> None:
         '"' + private_pem.replace("\n", "\\n") + '"',
     )
     text = replace_line(text, "VAPID_SUBJECT", "mailto:admin@example.com")
-    text = replace_line(text, "TANDEM_BIND", bind)
-    text = replace_line(text, "TANDEM_PORT", proxy_port)
+    text = replace_line(text, "TELAR_BIND", bind)
+    text = replace_line(text, "TELAR_PORT", proxy_port)
     text = replace_line(text, "ALLOW_NEW_COUPLES", "false")
 
     with args.output.open("w", encoding="utf-8", newline="\n") as handle:

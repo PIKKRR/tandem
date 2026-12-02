@@ -81,17 +81,17 @@ interface CacheEntry<T> {
   data: T;
 }
 
-const QUEUE_KEY = 'tandem.offline.queue';
-const CACHE_PREFIX = 'tandem.cache.';
-const OCCURRENCE_PREFIX = 'tandem.cache.occ.';
-const EVENT_OCCURRENCE_PREFIX = 'tandem.cache.eventocc.';
-const EVENT_PREFIX = 'tandem.cache.event.';
-const BUDGET_ACCOUNTS_KEY = 'tandem.cache.budget.accounts';
-const BUDGET_TAGS_KEY = 'tandem.cache.budget.tags';
-const BUDGET_TRANSACTIONS_PREFIX = 'tandem.cache.budget.tx.';
-const SHOPPING_SUPERMARKETS_KEY = 'tandem.cache.shopping.supermarkets';
-const SHOPPING_LISTS_KEY = 'tandem.cache.shopping.lists';
-const SHOPPING_TEMPLATES_KEY = 'tandem.cache.shopping.templates';
+const QUEUE_KEY = 'telar.offline.queue';
+const CACHE_PREFIX = 'telar.cache.';
+const OCCURRENCE_PREFIX = 'telar.cache.occ.';
+const EVENT_OCCURRENCE_PREFIX = 'telar.cache.eventocc.';
+const EVENT_PREFIX = 'telar.cache.event.';
+const BUDGET_ACCOUNTS_KEY = 'telar.cache.budget.accounts';
+const BUDGET_TAGS_KEY = 'telar.cache.budget.tags';
+const BUDGET_TRANSACTIONS_PREFIX = 'telar.cache.budget.tx.';
+const SHOPPING_SUPERMARKETS_KEY = 'telar.cache.shopping.supermarkets';
+const SHOPPING_LISTS_KEY = 'telar.cache.shopping.lists';
+const SHOPPING_TEMPLATES_KEY = 'telar.cache.shopping.templates';
 const MAX_OCCURRENCE_CACHES = 30;
 
 export function isOfflineError(error: unknown): boolean {

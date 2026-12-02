@@ -244,7 +244,7 @@ If you do not want Tailscale, you can open Telar from other devices connected to
 1. Find the local IP of the Telar computer, for example `192.168.1.50`.
 2. Open `.env` and change:
    ```text
-   TANDEM_BIND=0.0.0.0
+   TELAR_BIND=0.0.0.0
    DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,backend,frontend,proxy,192.168.1.50
    APP_BASE_URL=http://192.168.1.50:8088
    ```
@@ -279,7 +279,7 @@ You can create a backup at any time with `./scripts/backup.sh` (macOS/Linux). On
 ### If something does not work
 
 - **The page does not open:** wait 2–3 minutes on the first start, then run `docker compose ps`. All services should say `running` or `healthy`.
-- **Port 8088 is busy:** open `.env`, change `TANDEM_PORT=8088` to another number such as `8090`, and run `docker compose up -d` again.
+- **Port 8088 is busy:** open `.env`, change `TELAR_PORT=8088` to another number such as `8090`, and run `docker compose up -d` again.
 - **The invite code is rejected:** it may have already been used. Run `./scripts/initial_invite.sh` again and use the new code.
 - **No notifications on iPhone:** install Telar on the Home Screen and open it from there. The address must be HTTPS.
 - **I forgot my password:** ask another member of the space, or an administrator, to create a new account for you. There is no public password reset.
@@ -500,7 +500,7 @@ Si no quieres usar Tailscale, puedes abrir Telar desde otros dispositivos conect
 1. Averigua la IP local del ordenador donde está Telar, por ejemplo `192.168.1.50`.
 2. Abre `.env` y cambia:
    ```text
-   TANDEM_BIND=0.0.0.0
+   TELAR_BIND=0.0.0.0
    DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,backend,frontend,proxy,192.168.1.50
    APP_BASE_URL=http://192.168.1.50:8088
    ```
@@ -535,7 +535,7 @@ Puedes crear una copia de seguridad cuando quieras con `./scripts/backup.sh` (ma
 ### Si algo no funciona
 
 - **La página no abre:** espera 2–3 minutos en el primer arranque y ejecuta `docker compose ps`. Todos los servicios deben aparecer como `running` o `healthy`.
-- **El puerto 8088 está ocupado:** abre `.env`, cambia `TANDEM_PORT=8088` por otro número como `8090` y vuelve a ejecutar `docker compose up -d`.
+- **El puerto 8088 está ocupado:** abre `.env`, cambia `TELAR_PORT=8088` por otro número como `8090` y vuelve a ejecutar `docker compose up -d`.
 - **El código de invitación no funciona:** puede que ya se haya usado. Ejecuta `./scripts/initial_invite.sh` otra vez y usa el código nuevo.
 - **No llegan notificaciones al iPhone:** instala Telar en la pantalla de inicio y ábrela desde ahí. La dirección debe ser HTTPS.
 - **He olvidado mi contraseña:** pide a otra persona del espacio o a quien administre el servidor que te cree una cuenta nueva. No hay recuperación pública de contraseña.

@@ -6,12 +6,12 @@ RequiresMountsFor=/mnt/data
 After=docker.service mnt-data.mount network-online.target
 Wants=network-online.target
 ConditionPathIsMountPoint=/mnt/data
-ConditionPathExists=/mnt/data/tandem/docker-compose.yml
+ConditionPathExists=/mnt/data/telar/docker-compose.yml
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-WorkingDirectory=/mnt/data/tandem
+WorkingDirectory=/mnt/data/telar
 ExecStart=/usr/bin/docker compose up -d --remove-orphans
 ExecReload=/usr/bin/docker compose up -d --remove-orphans
 ExecStop=/usr/bin/docker compose stop

@@ -12,9 +12,9 @@ Todos los cambios relevantes de Telar. Formato basado en [Keep a Changelog](http
 
 #### Added — New name: Telar
 
-- The app is renamed from Tandem to **Telar** to avoid confusion with the language-exchange app.
+- The app is renamed to **Telar** to avoid confusion with the language-exchange app.
 - New wordmark, PWA manifest, page titles, interface strings, notifications and documentation use the Telar name.
-- Internal identifiers, volumes, service and `TANDEM_*` variables are kept so existing installations and databases keep working.
+- Legacy Docker volumes and the production database/user keep their original internal names so existing data continues to work.
 
 #### Added — Unlimited multi-user spaces
 
@@ -77,7 +77,7 @@ Todos los cambios relevantes de Telar. Formato basado en [Keep a Changelog](http
 - Backup every 6 hours of PostgreSQL, media and `.env`.
 - Automatic retention of the last 10 days.
 - systemd timer and service included in `deploy/systemd/`.
-- Backups are stored in `/mnt/data/tandem/backups` and excluded from Git.
+- Backups are stored in `/mnt/data/telar/backups` and excluded from Git.
 
 #### Improved
 
@@ -168,7 +168,7 @@ Todos los cambios relevantes de Telar. Formato basado en [Keep a Changelog](http
 #### Infrastructure
 
 - Automatic startup with `restart: unless-stopped`.
-- `tandem.service` waits for `/mnt/data` and runs `docker compose up -d`.
+- `telar.service` waits for `/mnt/data` and runs `docker compose up -d`.
 - systemd drop-in so Docker starts after the mount.
 - Redis without persistence, since it is only used as an ephemeral channel.
 - Deployment, backup, VAPID, icon and environment bootstrap scripts.
@@ -185,9 +185,9 @@ Todos los cambios relevantes de Telar. Formato basado en [Keep a Changelog](http
 
 #### Añadido — Nuevo nombre Telar
 
-- La aplicación pasa de llamarse Tandem a **Telar** para evitar confusiones con la app de intercambio de idiomas.
+- La aplicación pasa a llamarse **Telar** para evitar confusiones con la app de intercambio de idiomas.
 - Nuevo logotipo textual, manifiesto PWA, títulos de página, textos de interfaz, notificaciones y documentación con el nombre Telar.
-- Se mantienen los identificadores internos, volúmenes, servicio y variables `TANDEM_*` para no romper instalaciones existentes ni la base de datos.
+- Los volúmenes de Docker y la base de datos/usuaria de producción conservan sus nombres internos originales para no romper los datos existentes.
 
 #### Añadido — Multiusuario sin límite
 
@@ -250,7 +250,7 @@ Todos los cambios relevantes de Telar. Formato basado en [Keep a Changelog](http
 - Backup cada 6 horas de PostgreSQL, media y `.env`.
 - Retención automática de los últimos 10 días.
 - Timer y servicio systemd incluidos en `deploy/systemd/`.
-- Los backups quedan en `/mnt/data/tandem/backups` y están excluidos de Git.
+- Los backups quedan en `/mnt/data/telar/backups` y están excluidos de Git.
 
 #### Mejorado
 
@@ -341,7 +341,7 @@ Todos los cambios relevantes de Telar. Formato basado en [Keep a Changelog](http
 #### Infraestructura
 
 - Arranque automático con `restart: unless-stopped`.
-- `tandem.service` espera a `/mnt/data` y ejecuta `docker compose up -d`.
+- `telar.service` espera a `/mnt/data` y ejecuta `docker compose up -d`.
 - Drop-in de systemd para que Docker arranque después del montaje.
 - Redis sin persistencia, ya que solo se usa como canal efímero.
 - Scripts de despliegue, backup, VAPID, iconos y bootstrap de entorno.

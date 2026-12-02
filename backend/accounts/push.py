@@ -93,7 +93,7 @@ def notification_payload(
         "body": body,
         "icon": settings.PUSH_ICON,
         "badge": settings.PUSH_BADGE,
-        "tag": tag or (f"occurrence-{occurrence_id}" if occurrence_id else "tandem"),
+        "tag": tag or (f"occurrence-{occurrence_id}" if occurrence_id else "telar"),
         "renotify": True,
         "requireInteraction": False,
         "data": data,
@@ -110,7 +110,7 @@ def send_test_notification(user) -> int:
             f"Hi {user.name}, notifications are ready.",
         ),
         url="/settings?push=ok",
-        tag="tandem-test",
+        tag="telar-test",
         language=language,
     )
     return send_to_user(user, payload)

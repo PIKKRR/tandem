@@ -36,7 +36,7 @@ def parse_bound(value: str | None, *, end: bool) -> datetime | None:
     if parsed is None:
         raise ValidationError({"detail": f"Fecha no válida: {value}"})
     if timezone.is_naive(parsed):
-        parsed = timezone.make_aware(parsed, ZoneInfo(settings.TANDEM_TIME_ZONE))
+        parsed = timezone.make_aware(parsed, ZoneInfo(settings.TELAR_TIME_ZONE))
     return parsed
 
 

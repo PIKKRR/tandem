@@ -92,7 +92,7 @@ class MeUpdateSerializer(serializers.ModelSerializer):
         return value
 
 
-class TandemTokenObtainPairSerializer(TokenObtainPairSerializer):
+class TelarTokenObtainPairSerializer(TokenObtainPairSerializer):
     remember = serializers.BooleanField(default=True, write_only=True)
 
     def validate(self, attrs):
@@ -178,7 +178,7 @@ class RegisterSerializer(serializers.Serializer):
             username=validated_data["username"],
             display_name=validated_data["display_name"].strip(),
             couple=couple,
-            timezone=settings.TANDEM_TIME_ZONE,
+            timezone=settings.TELAR_TIME_ZONE,
             language=validated_data.get("language", "es"),
             avatar_color=AVATAR_COLORS[member_count % len(AVATAR_COLORS)],
         )
