@@ -1,8 +1,10 @@
 import os
+import sys
 from datetime import timedelta
 from pathlib import Path
 from urllib.parse import urlparse
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -25,11 +27,31 @@ def env_list(name: str, default: str = "") -> list[str]:
     return [item.strip() for item in os.getenv(name, default).split(",") if item.strip()]
 
 
-SECRET_KEY = os.getenv(
-    "DJANGO_SECRET_KEY",
-    "dev-only-insecure-key-change-me-before-deploying-telar",
-)
+DEV_SECRET_KEY = "dev-only-insecure-key-change-me-before-deploying-telar"
+# Valores públicos (código y .env.example): con ellos cualquiera puede firmar
+# JWT válidos (SIMPLE_JWT usa SECRET_KEY con HS256) y suplantar a cualquier usuario.
+KNOWN_INSECURE_SECRET_KEYS = {
+    DEV_SECRET_KEY,
+    "change-me-generate-a-long-random-string",
+}
+MIN_SECRET_KEY_LENGTH = 50
+
 DEBUG = env_bool("DJANGO_DEBUG", False)
+RUNNING_TESTS = len(sys.argv) > 1 and sys.argv[1] == "test"
+
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "").strip()
+if not DEBUG and not RUNNING_TESTS and (
+    not SECRET_KEY
+    or SECRET_KEY in KNOWN_INSECURE_SECRET_KEYS
+    or len(SECRET_KEY) < MIN_SECRET_KEY_LENGTH
+):
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY no está definida o es insegura. Genera una con "
+        "`python3 scripts/bootstrap_env.py` o "
+        "`python3 -c \"import secrets; print(secrets.token_hex(48))\"` "
+        f"(mínimo {MIN_SECRET_KEY_LENGTH} caracteres)."
+    )
+SECRET_KEY = SECRET_KEY or DEV_SECRET_KEY
 
 ALLOWED_HOSTS = env_list(
     "DJANGO_ALLOWED_HOSTS",

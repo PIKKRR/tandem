@@ -8,6 +8,22 @@ Todos los cambios relevantes de Telar. Formato basado en [Keep a Changelog](http
 
 ## English
 
+### [1.1.0] - 2026-12-03
+
+#### Security
+
+- The backend now refuses to start outside development if `DJANGO_SECRET_KEY` is missing, is a public example value, or is shorter than 50 characters. This prevents forged JWTs and account takeover.
+- Shopping receipt uploads are validated with Pillow, limited to 10 MB and re-encoded as WebP with random filenames. This blocks stored XSS, oversized files and predictable media URLs.
+- Push subscription endpoints are restricted to known browser push services, preventing server-side request forgery (SSRF) through manipulated subscriptions.
+- Updated vulnerable dependencies: Django 5.2.17, DRF 3.18.2, Pillow 13.0.0 and python-dotenv 1.2.2. `pip-audit` reports no known vulnerabilities.
+- Added Content-Security-Policy, HSTS, COOP and CORP headers, hid the nginx version, increased the upload limit to 12 MB and kept secure cookies enforced behind HTTPS.
+- Added a security audit report in `SECURITY.md`, based on source review, `bandit`, `pip-audit`, `npm audit` and Vigolium's audit methodology.
+
+#### Tests
+
+- 57 backend tests pass, including new coverage for ticket validation and push endpoint validation.
+- Frontend production build passes. Production dependencies report 0 known vulnerabilities.
+
 ### [1.0.0] - 2026-12-02
 
 #### Added — New name: Telar
@@ -180,6 +196,22 @@ Todos los cambios relevantes de Telar. Formato basado en [Keep a Changelog](http
 ---
 
 ## Español
+
+### [1.1.0] - 2026-12-03
+
+#### Seguridad
+
+- El backend se niega a arrancar fuera de desarrollo si `DJANGO_SECRET_KEY` falta, es un valor público de ejemplo o tiene menos de 50 caracteres. Esto evita la falsificación de JWT y el robo de cuentas.
+- Las fotos de ticket se validan con Pillow, se limitan a 10 MB y se re-codifican como WebP con nombres aleatorios. Esto bloquea XSS almacenado, archivos enormes y URLs de medios predecibles.
+- Los endpoints de suscripción push se restringen a servicios push conocidos de navegadores, evitando SSRF mediante suscripciones manipuladas.
+- Dependencias vulnerables actualizadas: Django 5.2.17, DRF 3.18.2, Pillow 13.0.0 y python-dotenv 1.2.2. `pip-audit` no encuentra vulnerabilidades conocidas.
+- Añadidas cabeceras Content-Security-Policy, HSTS, COOP y CORP, ocultada la versión de nginx, subido el límite de subida a 12 MB y mantenidas las cookies seguras tras HTTPS.
+- Añadido un informe de auditoría de seguridad en `SECURITY.md`, basado en revisión de código, `bandit`, `pip-audit`, `npm audit` y la metodología de auditoría de Vigolium.
+
+#### Pruebas
+
+- 57 tests de backend correctos, incluyendo nueva cobertura para validación de tickets y endpoints push.
+- La compilación de producción del frontend pasa. Las dependencias de producción no tienen vulnerabilidades conocidas.
 
 ### [1.0.0] - 2026-12-02
 

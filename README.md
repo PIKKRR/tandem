@@ -13,7 +13,7 @@
 [![Stars](https://img.shields.io/github/stars/PIKKRR/telar?label=stars&style=flat-square)](https://github.com/PIKKRR/telar/stargazers)
 [![Forks](https://img.shields.io/github/forks/PIKKRR/telar?label=forks&style=flat-square)](https://github.com/PIKKRR/telar/forks)
 
-**[Download Telar 1.0](https://github.com/PIKKRR/telar/releases/latest)** · [English](#english) · [Español](#español)
+**[Download Telar 1.1](https://github.com/PIKKRR/telar/releases/latest)** · [English](#english) · [Español](#español)
 
 </div>
 
@@ -36,6 +36,7 @@
 
 | Version | Date | Highlights |
 |---|---|---|
+| **[1.1.0](https://github.com/PIKKRR/telar/releases/tag/v1.1.0)** | 3 December 2026 | Security hardening: secret-key guard, receipt validation, push SSRF protection, dependency updates, CSP/HSTS and a full security audit. |
 | **[1.0.0](https://github.com/PIKKRR/telar/releases/tag/v1.0.0)** | 2 December 2026 | First public release: unlimited shared spaces, Spanish/English, single-use invite, expenses, shopping, push, offline mode and backups. |
 
 [All releases](https://github.com/PIKKRR/telar/releases)
@@ -556,7 +557,7 @@ Si Telar te ahorra tiempo o ayuda a organizar tu casa, dale una estrella al repo
 
 ## For developers
 
-Technical documentation, architecture and local development instructions are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Changes are recorded in [`CHANGELOG.md`](CHANGELOG.md).
+Technical documentation, architecture and local development instructions are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Changes are recorded in [`CHANGELOG.md`](CHANGELOG.md). Security findings and recommendations are in [`SECURITY.md`](SECURITY.md).
 
 ## License / Licencia
 

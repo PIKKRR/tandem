@@ -189,6 +189,24 @@ class AuthApiTests(APITestCase):
         self.assertTrue(couple.invite_code)
         self.assertIn(couple.invite_code, output.getvalue())
 
+    def test_push_subscription_rejects_non_https_or_private_endpoints(self):
+        self.client.force_authenticate(self.raquel)
+        payload = {
+            "endpoint": "http://127.0.0.1:8000/internal",
+            "keys": {"p256dh": "abc", "auth": "def"},
+        }
+        response = self.client.post(reverse("push-subscribe"), payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_push_subscription_accepts_known_push_host(self):
+        self.client.force_authenticate(self.raquel)
+        payload = {
+            "endpoint": "https://fcm.googleapis.com/fcm/send/example-token",
+            "keys": {"p256dh": "abc", "auth": "def"},
+        }
+        response = self.client.post(reverse("push-subscribe"), payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+
     def test_me_requires_token(self):
         response = self.client.get(reverse("me"))
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)

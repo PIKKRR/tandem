@@ -1,5 +1,6 @@
 import io
 import uuid
+from urllib.parse import urlparse
 
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
@@ -28,6 +29,27 @@ from accounts.push import send_test_notification
 
 User = get_user_model()
 Image.MAX_IMAGE_PIXELS = 25_000_000
+
+# Solo los servicios push que usan los navegadores habituales. Evita que una
+# suscripción manipulada convierta el envío de push en un SSRF interno.
+ALLOWED_PUSH_HOST_SUFFIXES = (
+    "fcm.googleapis.com",
+    "googleapis.com",
+    "push.services.mozilla.com",
+    "notify.windows.com",
+    "push.apple.com",
+)
+
+
+def valid_push_endpoint(endpoint: str) -> bool:
+    parsed = urlparse(endpoint)
+    if parsed.scheme != "https" or not parsed.hostname:
+        return False
+    host = parsed.hostname.lower().rstrip(".")
+    return any(
+        host == suffix or host.endswith(f".{suffix}")
+        for suffix in ALLOWED_PUSH_HOST_SUFFIXES
+    )
 
 
 class LoginView(TokenObtainPairView):
@@ -209,6 +231,11 @@ class PushSubscribeView(APIView):
         if not endpoint or not p256dh or not auth:
             return Response(
                 {"detail": "Suscripción push incompleta."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not valid_push_endpoint(endpoint):
+            return Response(
+                {"detail": "Suscripción push no válida."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         subscription = upsert_subscription(

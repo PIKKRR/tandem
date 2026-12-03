@@ -1,8 +1,12 @@
+import io
+import uuid
 from decimal import Decimal, InvalidOperation
 
+from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models.deletion import ProtectedError
 from django.utils import timezone
+from PIL import Image, ImageOps, UnidentifiedImageError
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -31,6 +35,39 @@ from shopping.services import (
     schedule,
     sync_budget_expense,
 )
+
+Image.MAX_IMAGE_PIXELS = 25_000_000
+MAX_TICKET_BYTES = 10 * 1024 * 1024
+
+
+def validated_ticket(upload):
+    """Valida, limita y re-codifica el ticket para evitar XSS y archivos enormes."""
+
+    if upload.size > MAX_TICKET_BYTES:
+        raise ValidationError(
+            {"ticket": "La foto del ticket no puede superar 10 MB."}
+        )
+    try:
+        image = Image.open(upload)
+        image.verify()
+        upload.seek(0)
+        image = Image.open(upload)
+        image = ImageOps.exif_transpose(image)
+        image.thumbnail((2000, 2000), Image.Resampling.LANCZOS)
+        output = io.BytesIO()
+        image.convert("RGB").save(output, format="WEBP", quality=85, method=6)
+    except (
+        Image.DecompressionBombError,
+        UnidentifiedImageError,
+        OSError,
+        ValueError,
+    ) as exc:
+        raise ValidationError(
+            {"ticket": "El archivo no es una imagen válida."}
+        ) from exc
+    return ContentFile(
+        output.getvalue(), name=f"ticket_{uuid.uuid4().hex[:16]}.webp"
+    )
 
 
 def emit_shopping_changed(couple_id: int, list_id: int | None = None) -> None:
@@ -275,7 +312,7 @@ class ShoppingListViewSet(viewsets.ModelViewSet):
 
         shopping_list.total_amount = amount
         if request.FILES.get("ticket"):
-            shopping_list.ticket = request.FILES["ticket"]
+            shopping_list.ticket = validated_ticket(request.FILES["ticket"])
         shopping_list.status = ShoppingList.Status.CLOSED
         shopping_list.closed_at = timezone.now()
         shopping_list.save()
@@ -328,7 +365,7 @@ class ShoppingListViewSet(viewsets.ModelViewSet):
         if request.FILES.get("ticket"):
             if shopping_list.ticket:
                 shopping_list.ticket.delete(save=False)
-            shopping_list.ticket = request.FILES["ticket"]
+            shopping_list.ticket = validated_ticket(request.FILES["ticket"])
         shopping_list.save()
         sync_budget_expense(shopping_list, request.user)
         transaction.on_commit(

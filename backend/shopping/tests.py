@@ -1,8 +1,11 @@
 import uuid
 from decimal import Decimal
+from io import BytesIO
 from unittest.mock import patch
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from PIL import Image
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -101,6 +104,48 @@ class ShoppingApiTests(APITestCase):
         self.assertEqual(transaction.amount, Decimal("42.50"))
         self.assertEqual(transaction.tag.name, "Supermercado")
         self.assertEqual(transaction.kind, BudgetTransaction.Kind.EXPENSE)
+
+    def test_close_rejects_a_non_image_ticket(self):
+        created = self._list()
+        list_id = created.data["id"]
+        item = self._item(list_id, "Leche")
+        self._check(item.data["id"])
+        upload = SimpleUploadedFile(
+            "ticket.html",
+            b"<script>alert('xss')</script>",
+            content_type="text/html",
+        )
+        response = self.client.post(
+            reverse("shopping-list-close", args=[list_id]),
+            {"total_amount": "10,00", "ticket": upload},
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        shopping_list = ShoppingList.objects.get(pk=list_id)
+        self.assertEqual(shopping_list.status, ShoppingList.Status.OPEN)
+        self.assertFalse(shopping_list.ticket)
+
+    def test_close_reencodes_a_valid_ticket_as_webp(self):
+        created = self._list()
+        list_id = created.data["id"]
+        item = self._item(list_id, "Leche")
+        self._check(item.data["id"])
+        buffer = BytesIO()
+        Image.new("RGB", (120, 80), (240, 80, 120)).save(buffer, format="PNG")
+        upload = SimpleUploadedFile(
+            "ticket.png",
+            buffer.getvalue(),
+            content_type="image/png",
+        )
+        response = self.client.post(
+            reverse("shopping-list-close", args=[list_id]),
+            {"total_amount": "10,00", "ticket": upload},
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        shopping_list = ShoppingList.objects.get(pk=list_id)
+        self.assertEqual(shopping_list.status, ShoppingList.Status.CLOSED)
+        self.assertTrue(shopping_list.ticket.name.endswith(".webp"))
 
     def test_close_requires_all_products_checked(self):
         created = self._list()

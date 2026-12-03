@@ -1,6 +1,6 @@
 {
   "name": "telar-frontend",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "PWA Telar · agenda, gastos y compra compartidos para el hogar",
   "scripts": {
